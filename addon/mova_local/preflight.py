@@ -29,6 +29,8 @@ Checks and outcome codes:
     advertise_host      ok | unset | invalid | loopback | not_local | bind_error | bind_not_local | bind_differs
                         | hub_needs_local
     dns:<name>          ok | timeout | nxdomain | wrong_answer | server_error | bad_reply | unreachable | invalid_name
+                        | robot_only | unclear   (names only the robot asks, judge_dns: the check asks as this machine,
+                        and a rewrite may be set for the robot alone. robot_only is a pass, unclear is not)
     dns                 no_resolver   (one result instead of the per-name ones)
     certificate         ok | not_set | not_found | unreadable | cert_invalid | key_invalid | key_encrypted
                         | key_mismatch | expired | not_yet_valid
@@ -81,6 +83,8 @@ class Context:
     ports: list = dataclasses.field(default_factory=list)  # (port, "tcp"|"udp", bind host; "" = all)
     resolver: str | None = None  # None: the default gateway
     dns_names: list = dataclasses.field(default_factory=list)
+    robot_names: list = dataclasses.field(default_factory=list)  # those of dns_names only the robot asks; the first
+                                                                 # one is its MQTT broker's
     dns_overrides: dict = dataclasses.field(default_factory=dict)  # name -> expected answer instead of expected_ip
     cert_file: str = ""
     key_file: str = ""
@@ -361,6 +365,25 @@ async def check_dns(resolver, names, expected, port=53, timeout=2.0, overrides=N
                                        for n in names)))
 
 
+def judge_dns(results, robot_names, connected):
+    """A wrong answer to this machine says nothing about the robot when the router rewrites the name for the robot's
+    address only. connected: every robot is connected to our broker, so the name of it (the first) is proven."""
+    out = []
+    for r in results:
+        name = r.detail.get("name")
+        if r.outcome not in ("wrong_answer", "nxdomain") or name not in robot_names:
+            out.append(r)
+        elif connected and name == robot_names[0]:
+            out.append(dataclasses.replace(r, ok=True, outcome="robot_only", message=(
+                f"{name}: right for the robot, it is connected. This machine gets another answer, which does not "
+                "matter: the rewrite is set for the robot only")))
+        else:
+            out.append(dataclasses.replace(r, outcome="unclear", message=(
+                f"{r.message}. This is the answer to this machine, not to the robot. If the rewrite is set for the "
+                "robot's address only, that is fine, and the robot connecting is the proof")))
+    return out
+
+
 # ---------------------------------------------------------------- certificate (D2 step 2)
 
 class _Encrypted(Exception):
@@ -547,4 +570,4 @@ async def run_all(ctx):
     out = []
     for r in await asyncio.gather(*(_guard(rid, coro) for rid, coro in jobs)):
         out.extend(r if isinstance(r, list) else [r])
-    return out
+    return judge_dns(out, ctx.robot_names, getattr(ctx.broker_stats, "robot_connected", False))

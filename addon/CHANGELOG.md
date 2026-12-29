@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.4.4
+
+- DNS-Prüfung in der Einrichtung: Ist die Umleitung im Router nur für die Roboter eingetragen, meldet die Prüfung keinen Fehler mehr. Sind alle Roboter verbunden, gilt sie als bestanden, vorher steht dort „UNCLEAR“ (unklar).
+
 ## 0.4.3
 
 - Behoben: Beim Umzug vom bisherigen Add-on MOVA Local kamen die Einstellungen nicht mit. Danach stand nur ein Roboter mit dem Namen „MOVA V50 Ultra“ da, und weitere Roboter und das Zertifikat fehlten.

@@ -2,6 +2,10 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history.
 
+## 0.4.4
+
+- **DNS check with a rewrite for the robot only.** The check asks the router as this machine, so a rewrite set for the robot's address alone looked like a failure. It now passes when every robot is connected, and says "unclear" instead of "FAIL" until then.
+
 ## 0.4.3
 
 - **Moving from MOVA Local takes the settings and every robot along.** Home Assistant does not show one add-on the options of another, so the move ended with one robot of the default name, without its address and without the certificate. The options now come out of the backup. When they are missing there, the move stops and says so instead of going on.

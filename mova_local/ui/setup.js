@@ -252,10 +252,12 @@ function renderChecks() {
   }
   const sorted = [...S.checks].sort((a, b) => Number(a.ok) - Number(b.ok));
   const passed = S.checks.filter(c => c.ok).length;
-  say("pf-summary", `${passed} of ${S.checks.length} checks pass.`);
+  const unclear = S.checks.filter(c => !c.ok && c.outcome === "unclear").length;
+  say("pf-summary", `${passed} of ${S.checks.length} checks pass${unclear ? `, ${unclear} unclear` : ""}.`);
   for (const c of sorted) {
     const li = el("li");
-    li.append(el("span", "badge " + (c.ok ? "pass" : "fail"), c.ok ? "PASS" : "FAIL"));
+    const open = !c.ok && c.outcome === "unclear";  // neither passed nor failed: this machine cannot tell
+    li.append(el("span", "badge " + (c.ok ? "pass" : open ? "" : "fail"), c.ok ? "PASS" : open ? "UNCLEAR" : "FAIL"));
     const text = el("div");
     text.append(el("div", "", String(c.message || c.outcome || "")), el("div", "check-id", String(c.id || "")));
     li.append(text);

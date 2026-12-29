@@ -366,7 +366,8 @@ async def run_preflight(app):
     ctx = preflight.Context(
         advertise_host=cfg.advertise_host, broker_port=cfg.broker_port, vendor_port=cfg.vendor_broker_port,
         entity_id_check=cfg.entity_id_check, ports=[p for p in app.ports if (p[0], p[1]) not in app.held],
-        bind_host=cfg.bind_host, dns_names=dns_names(cfg), dns_overrides=dns_overrides(cfg), cert_file=cfg.tls_cert_file,
+        bind_host=cfg.bind_host, dns_names=dns_names(cfg), dns_overrides=dns_overrides(cfg),
+        robot_names=[n for n in dns_names(cfg) if n not in integration_names(cfg)], cert_file=cfg.tls_cert_file,
         key_file=cfg.tls_key_file, resolver=cfg.dns_check_resolver or None, vendor=cfg.vendor,
         broker_stats=None if app.setup_mode else BrokerStats(app), mqtt_probe=mqtt_probe(cfg),
         entity_owner=entity_owners(app), hub=HubCheck(app) if app.hub is not None else None)

@@ -603,6 +603,19 @@ def test_run_all_with_everything(keys, monkeypatch):
     assert by["advertise_host"].outcome == "loopback"
 
 
+@pytest.mark.parametrize("connected, names, want", [
+    (True, [NAME], (True, "robot_only")), (False, [NAME], (False, "unclear")),
+    (True, ["broker.example.test", NAME], (False, "unclear")),  # the broker's name says nothing about the others
+    (True, [], (False, "wrong_answer"))])  # a name Home Assistant itself asks must be right here
+def test_a_rewrite_for_the_robot_only_is_no_failure(connected, names, want):
+    async def go():
+        return await _with_resolver({}, lambda dns_port: pf.run_all(_ctx(
+            resolver="127.0.0.1", dns_port=dns_port, dns_timeout=0.3, dns_names=[NAME], expected_ip="192.0.2.99",
+            robot_names=names, broker_stats=_stats(1, 0, connected))))
+    r = next(r for r in run(go()) if r.id == f"dns:{NAME}")
+    assert (r.ok, r.outcome) == want
+
+
 def test_run_all_never_raises(monkeypatch):
     async def boom(*a, **k):
         raise RuntimeError("SECRET-MARKER-LINE")

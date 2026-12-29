@@ -155,7 +155,8 @@ function moveCard() {
   if (m.step === "done") return box(el("p", null, "Alles übernommen: Einstellungen, Roboter, Karten und Sicherungen. Jetzt fehlt nur noch der Neustart."),
     button("Jetzt neu starten", "btn gold", restart, "turn"));
   const failed = m.error ? el("p", "hint bad", "Der letzte Versuch hat nicht geklappt: " + german({status: 0, data: {error: m.error}})) : null;
-  if (!m.fresh && !failed) return null;  // this install is in use already
+  const mine = !m.fresh && !failed;  // this install has its own data already
+  if (mine && m.found.state === "started") return null;
   if (m.found.state === "started") {
     return box(el("p", null, "Gefunden: " + m.found.name + " " + m.found.version + ". Es läuft noch. Bitte stoppe es in den Einstellungen von " +
       "Home Assistant unter „Add-ons“ und schalte dort „Beim Booten starten“ und „Watchdog“ aus. Beide brauchen dieselben Anschlüsse."), failed,
@@ -166,8 +167,11 @@ function moveCard() {
     if (!ok(res)) toast(german(res), true);
     load(true);
   };
+  const again = () => ask("Noch einmal übernehmen?",
+    "Einstellungen, Roboterliste und Daten von MOVA Hub werden durch die des bisherigen Add-ons ersetzt.", "Übernehmen", go(true));
+  if (mine) return box(el("p", null, "Fehlt nach dem Umzug ein Roboter oder stimmt ein Name nicht? Dann hol die Daten noch einmal. " +
+    "Das bisherige Add-on wird nur gelesen."), button("Noch einmal übernehmen", "btn", again, "next"));
   return box(el("p", null, "Gefunden: " + m.found.name + " " + m.found.version + ". Mit einem Tipp kommen Einstellungen, Roboter, Karten und " +
     "Sicherungen hierher. Das bisherige Add-on wird nur gelesen und bleibt unverändert."), failed,
-  m.fresh ? button("Alles übernehmen", "btn gold", go(false), "next") : button("Noch einmal übernehmen", "btn gold", () => ask("Noch einmal übernehmen?",
-    "Die Daten dieses Add-ons werden durch die des bisherigen ersetzt.", "Übernehmen", go(true)), "next"));
+  m.fresh ? button("Alles übernehmen", "btn gold", go(false), "next") : button("Noch einmal übernehmen", "btn gold", again, "next"));
 }

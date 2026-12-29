@@ -2,6 +2,11 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history.
 
+## 0.4.3
+
+- **Moving from MOVA Local takes the settings and every robot along.** Home Assistant does not show one add-on the options of another, so the move ended with one robot of the default name, without its address and without the certificate. The options now come out of the backup. When they are missing there, the move stops and says so instead of going on.
+- Moved with an earlier version already? Stop the old add-on, open "Roboter" and tap "Noch einmal übernehmen" (once more).
+
 ## 0.4.2
 
 - **New name: MOVA Hub.** The add-on was called "MOVA Local (Fork)" and was easy to mix up with the original MOVA Local. Only the name shown changes: slug, repository address, entities, settings and data stay as they are, so this is an ordinary update.

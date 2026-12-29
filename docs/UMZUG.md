@@ -18,6 +18,10 @@ Eine Sicherung von Home Assistant anlegen (Einstellungen → System → Backups)
 
 Das bisherige Add-on erst nach ein paar Tagen ohne Auffälligkeiten deinstallieren.
 
+## Name falsch oder ein Roboter fehlt
+
+Bis 0.4.2 kamen die Einstellungen nicht mit: Unter „Roboter“ stand nur „MOVA V50 Ultra“. MOVA Hub auf 0.4.3 aktualisieren, das bisherige Add-on stoppen und unter „Roboter“ auf „Noch einmal übernehmen“ tippen, danach „Jetzt neu starten“.
+
 ## Was bleibt gleich
 
 | Was | Warum |

@@ -1,7 +1,8 @@
 """Moving here from another install of this add-on (a fork gets its own add-on and an empty /data).
 
 The Supervisor makes a normal backup of the old add-on; this add-on downloads it, takes the old /data and options out
-of it, and restarts. Needs `hassio_role: backup` (add-on config.yaml). The old add-on is only read: it stays installed,
+of it, and restarts. Needs `hassio_role: backup` (add-on config.yaml). The options come out of the backup too: the Supervisor answers
+/addons/<slug>/info of another add-on without them unless the asker is a manager. The old add-on is only read: it stays installed,
 and its backup stays in Home Assistant's backup list. Both use the same ports, so the old one must be stopped.
 
     GET  /api/setup/migrate   (ingress) {"ok", "found": {"name", "version", "state"} | None, "fresh": bool,
@@ -28,6 +29,7 @@ log = logging.getLogger(__name__)
 OLD_SLUGS = ("8b8803c5_mova_local",)  # JustAnotherPU/mova-local-ha as an add-on repository; 8b8803c5 = its URL's hash
 STAGE = ".migrate"  # under /data: /tmp is memory in this container
 KEEP = {"options.json", STAGE}  # the Supervisor's file, and ours
+JSON_MAX = 1024 * 1024
 SIZE_MAX, FILES_MAX = 4 * 1024 ** 3, 200_000  # [inferred] a few years of photos and maps
 HTTP_TIMEOUT, BACKUP_TIMEOUT = 15.0, 1800.0
 ROBOT_OPTIONS = {"device_name", "device_model", "device_ip", "device_id", "device_uid", "mac", "extra_robots"}
@@ -37,9 +39,22 @@ class Failed(Exception):
     pass
 
 
+def _json_object(data, m):
+    """A small JSON object out of the backup, or {}."""
+    if not m.isfile() or m.size > JSON_MAX:
+        return {}
+    try:
+        doc = json.loads(data.extractfile(m).read())
+    except ValueError:
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
 def unpack(outer, slug, stage):
-    """The old add-on's /data of a Supervisor backup tar into stage. Regular files and folders below data/ only."""
+    """The old add-on's /data of a Supervisor backup tar into stage: regular files and folders below data/ only.
+    Returns (number of files, the old add-on's options)."""
     count = size = 0
+    started, saved = {}, {}  # options of its last start (complete, secrets resolved); as the Supervisor stores them
     with tarfile.open(outer, "r:*") as tar:
         inner = next((m for m in tar if m.isfile() and PurePosixPath(m.name).name in (f"{slug}.tar.gz", f"{slug}.tar")),
                      None)
@@ -49,6 +64,13 @@ def unpack(outer, slug, stage):
             with tarfile.open(fileobj=tar.extractfile(inner), mode="r|*") as data:
                 for m in data:
                     parts = [p for p in PurePosixPath(m.name).parts if p != "."]
+                    if parts == ["addon.json"]:
+                        user = _json_object(data, m).get("user")
+                        saved = user.get("options") if isinstance(user, dict) else None
+                        continue
+                    if parts == ["data", "options.json"]:
+                        started = _json_object(data, m)
+                        continue
                     if len(parts) < 2 or parts[0] != "data" or parts[1] in KEEP:
                         continue
                     if ".." in parts or not (m.isfile() or m.isdir()):
@@ -69,7 +91,9 @@ def unpack(outer, slug, stage):
             raise Failed("the backup cannot be read (is it encrypted?)") from None
     if not count:
         raise Failed("the backup holds no data of the old add-on")
-    return count
+    saved = saved if isinstance(saved, dict) else {}
+    return count, {**started, **{k: v for k, v in saved.items()
+                                 if not (isinstance(v, str) and v.startswith("!secret"))}}
 
 
 def move_in(stage, root):
@@ -148,13 +172,12 @@ class Migrate:
         return self.store.did() is None and not any(
             (self.store.root / f).exists() for f in (robots.FILE, "setup.json"))
 
-    def _run(self, slug, options):
+    def _run(self, slug):
         root = Path(self.store.root)
         stage = root / STAGE
         shutil.rmtree(stage, ignore_errors=True)
         stage.mkdir(mode=0o700)
         try:
-            new_options, robot_list = split_options(options)
             self.step = "backup"
             made = self._request("POST", "/backups/new/partial",
                                  {"name": "MOVA Hub: Umzug", "addons": [slug], "compressed": True}, BACKUP_TIMEOUT)
@@ -166,16 +189,20 @@ class Migrate:
             files.mkdir(mode=0o700)
             self._request("GET", f"/backups/{backup}/download", timeout=BACKUP_TIMEOUT, file=tar)
             self.step = "unpack"
-            count = unpack(tar, slug, files)
+            count, options = unpack(tar, slug, files)
             tar.unlink()
+            if not isinstance(options.get("device_name"), str):  # else the robots would get the default name
+                raise Failed("the backup does not hold the old settings")
+            new_options, robot_list = split_options(options)
             if (files / DID_FILE).exists() is False and not (files / "setup.json").exists():
                 log.warning("the old data names no robot yet")
             setup = json.loads((files / "setup.json").read_bytes()) if (files / "setup.json").exists() else {}
             if not robot_list[0]["ip"] and isinstance(setup, dict) and isinstance(setup.get("device_ip"), str):
                 robot_list[0]["ip"] = setup["device_ip"]
             keep = (files / robots.FILE).exists()  # the old install had this page already
+            robots.check(robot_list)  # a refusal leaves this install as it was
             self.step = "settings"
-            if new_options:  # first: a refusal leaves this install as it was
+            if new_options:  # before the files, for the same reason
                 mine = self._request("GET", "/addons/self/info").get("options")
                 self._request("POST", "/addons/self/options",
                               {"options": {**(mine if isinstance(mine, dict) else {}), **new_options}})
@@ -206,12 +233,11 @@ class Migrate:
             return 404, {"ok": False, "error": "the old add-on was not found"}, {}
         if info.get("state") == "started":
             return 409, {"ok": False, "error": "stop the old add-on first"}, {}
-        options = info.get("options")
 
         async def run():
             try:
-                await asyncio.to_thread(self._run, slug, options if isinstance(options, dict) else {})
-            except (Failed, robots.Refused) as e:
+                await asyncio.to_thread(self._run, slug)
+            except (Failed, robots.Refused, config.ConfigError) as e:
                 self.error = str(e)
             except Exception as e:  # never a value in the log
                 self.error = f"not finished: {type(e).__name__}"

@@ -12,11 +12,11 @@ from mova_local.store import Store
 
 OLD = migrate.OLD_SLUGS[0]
 DID = "1000000001"
-FILES = {"data/device_id": DID, "data/options.json": "{}", "data/setup.json": '{"device_ip": "192.0.2.5"}',
-         "data/uploads/a/9": "map", "data/robots/oben/device_id": "1000000002", "addon.json": "{}"}
 OPTIONS = {"device_name": "Unten", "device_model": "mova.vacuum.r9504a", "mqtt_password": "pw-placeholder",
            "map_destructive": True, "gone_option": 1,
            "extra_robots": json.dumps([{"device_name": "Oben", "device_ip": "192.0.2.6"}])}
+FILES = {"data/device_id": DID, "data/options.json": "{}", "data/setup.json": '{"device_ip": "192.0.2.5"}',
+         "data/uploads/a/9": "map", "data/robots/oben/device_id": "1000000002", "addon.json": json.dumps({"user": {"options": OPTIONS}})}
 
 
 def add(tar, name, data, **kw):
@@ -49,7 +49,8 @@ class Supervisor:
         body = await req.json() if req.method == "POST" else None
         self.seen.append((req.method, req.path, body))
         if req.path == f"/addons/{OLD}/info" and self.installed:
-            data = {"name": "MOVA Local", "version": "0.3.20", "state": self.state, "options": OPTIONS}
+            data = {"name": "MOVA Local", "version": "0.3.20", "state": self.state,
+                    "options": {}}  # as the real one answers another add-on (_info_data in its api/apps.py)
         elif req.path == "/addons/self/info":
             data = {"options": {"log_level": "info", "map_destructive": False}}
         elif req.path == "/backups/new/partial":
@@ -109,8 +110,9 @@ def test_refusals(tmp_path):
     assert drive(tmp_path / "d", Supervisor(), token=None)[0]["found"] is None
 
 
-@pytest.mark.parametrize("tar", [backup(slug="other"), backup({"addon.json": "{}"}), b"not a tar"],
-                         ids=["other add-on", "no data", "no tar"])
+@pytest.mark.parametrize("tar", [backup(slug="other"), backup({"addon.json": "{}"}), b"not a tar",
+                                 backup({**FILES, "addon.json": "{}"})],
+                         ids=["other add-on", "no data", "no tar", "no settings"])
 def test_an_unusable_backup_changes_nothing(tmp_path, tar):
     sup = Supervisor(tar=tar)
     after = drive(tmp_path, sup)[2]
@@ -125,7 +127,27 @@ def test_links_and_paths_outside_are_never_written(tmp_path):
         ("data/hard", {"type": tarfile.LNKTYPE, "linkname": "data/device_id"})]))
     stage = tmp_path / "in" / "stage"
     stage.mkdir(parents=True)
-    migrate.unpack(tar, OLD, stage)
+    count, options = migrate.unpack(tar, OLD, stage)
+    assert count == 4 and options == OPTIONS
     names = {str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file() or p.is_symlink()}
     assert names == {"b.tar", "in/stage/device_id", "in/stage/setup.json", "in/stage/uploads/a/9",
                      "in/stage/robots/oben/device_id"}
+
+
+def test_options_of_the_last_start_fill_in_what_is_not_stored(tmp_path):
+    """data/options.json has the resolved secrets; a value stored later wins."""
+    tar = tmp_path / "b.tar"
+    tar.write_bytes(backup({**FILES, "data/options.json": json.dumps({"mqtt_password": "real", "device_name": "Alt"}),
+                            "addon.json": json.dumps({"user": {"options": {"mqtt_password": "!secret mqtt",
+                                                                           "device_name": "Neu"}}})}))
+    assert migrate.unpack(tar, OLD, tmp_path / "stage")[1] == {"mqtt_password": "real", "device_name": "Neu"}
+
+
+def test_once_more_after_a_move_without_settings(tmp_path):
+    """0.4.0 to 0.4.2 took the files but not the options: one robot with the default name was saved."""
+    store = Store(tmp_path)
+    store.set_did(DID)
+    robots.save(store, [{"id": "main", "name": "MOVA V50 Ultra", "ip": "", "model": "mova.vacuum.r2582a"}])
+    before, _, after = drive(tmp_path, Supervisor(), overwrite=True)
+    assert not before["fresh"] and after["step"] == "done"
+    assert [r["name"] for r in robots.read(store)] == ["Unten", "Oben"]

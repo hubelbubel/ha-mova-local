@@ -379,6 +379,7 @@ const REFUSALS = [
   [/confirm does not match/, "Der eingegebene Name stimmt nicht genau überein."],
   [/destructive map edits are off/, "Dafür muss in den Optionen des Add-ons „map_destructive“ eingeschaltet sein."],
   [/multi-floor maps are off/, "Dafür müssen mehrere Karten (Etagen) eingeschaltet sein."],
+  [/does not hold the old settings/, "In der Sicherung fehlen die Einstellungen des bisherigen Add-ons. Es wurde nichts geändert."],
   [/backup failed/, "Die Sicherung vorher ist nicht gelungen, deshalb wurde nichts geändert."],
   [/nothing to undo/, "Es gibt nichts zurückzunehmen."],
   [/furniture list (does not match|changed)|robot's furniture list/, "Die Möbel haben sich am Roboter geändert. Bitte die Karte neu laden."],

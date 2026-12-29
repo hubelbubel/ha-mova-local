@@ -151,7 +151,7 @@ class Paths:
     def __init__(self, robot):
         self.robot = robot
         self.routes = {("GET", "/api/map/path"): (self.path, "ha"), ("GET", "/api/gallery"): (self.index, "ha"),
-                       ("POST", "/api/map/request"): (self.request, "ingress")}
+                       ("POST", "/api/map/request"): (self.request, "ha")}
 
     async def path(self, ctx, req, body):
         boxes = [b for bs in self.robot.plan.values() for b in bs]

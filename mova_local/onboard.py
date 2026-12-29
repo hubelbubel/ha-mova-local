@@ -80,7 +80,7 @@ import string
 import time
 from pathlib import Path
 
-from . import camera, guard, preflight
+from . import camera, guard, preflight, robots
 from .config import Config
 from .entities import task_open
 from .extras import DOCKED
@@ -289,6 +289,9 @@ class Onboard:
         except Unreadable:
             return _no(409, "setup.json cannot be read; fix or remove it")
         eff = dataclasses.replace(self.cfg, **effective(self.cfg, setup))
+        listed = robots.read(self.store)
+        if listed is not None:  # the Robots page decides
+            eff = dataclasses.replace(eff, device_ip=listed[0]["ip"])
         defaults = _defaults()
 
         def source(group):
@@ -323,6 +326,8 @@ class Onboard:
             self._write_setup(body)
         except Unreadable:
             return _no(409, "setup.json cannot be read; fix or remove it")
+        if "device_ip" in body:
+            robots.set_main_ip(self.store, body["device_ip"])
         log.info("setup settings stored: %s", ", ".join(sorted(body)))
         return _ok(stored=sorted(body), restart=True)
 

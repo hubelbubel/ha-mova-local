@@ -104,7 +104,7 @@ def test_provider_shape_and_routes_are_ha_only(tmp_path):
     assert g.configs(ctx) == () and g.states(ctx) == {}
     assert g.commands == {} and g.send_commands == {}
     for (method, path), (handler, peer) in g.routes.items():
-        assert method in ("GET", "POST") and path.startswith("/api/gallery") and peer == "ha"
+        assert method in ("GET", "POST") and path.startswith(("/api/gallery", "/api/map/path")) and peer == "ha"
     assert all(type(s) is int and type(p) is int for s, p in g.poll)
 
 

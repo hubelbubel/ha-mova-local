@@ -42,6 +42,7 @@ import pytest  # noqa: E402
 from conftest import DID, Client, http_request  # noqa: E402
 
 from mova_local import commands, discovery, gallery, hub, mapdata, mapedit, onboard, preflight, rooms  # noqa: E402
+from mova_local import migrate, robots  # noqa: E402
 from mova_local import camera, cruise, extras, settings, shortcuts, station, takephoto, tasks, teasepet, web  # noqa: E402,E501
 from mova_local.config import Config  # noqa: E402
 from mova_local.frames import Frame, encode  # noqa: E402
@@ -286,10 +287,11 @@ def test_startup_smoke_every_provider_route_and_suffix(tls_files, tmp_path, fake
         try:
             kinds = [type(p) for p in app.ctx.providers]
             assert kinds == [tasks.Tasks, station.Station, settings.Settings, gallery.Gallery, rooms.Rooms,
-                             mapedit.MapEdit, onboard.Onboard, entry.SetupRoutes, setup_page.SetupPage,
+                             mapedit.MapEdit, onboard.Onboard, entry.SetupRoutes, entry.MapRequest,
+                             robots.Robots, migrate.Migrate, setup_page.SetupPage,
                              map_page.MapPage, shortcuts.Shortcuts, cruise.Cruise, camera.FillLight,
                              teasepet.TeasePet, takephoto.TakePhoto]
-            edit, page = app.ctx.providers[5], app.ctx.providers[9]
+            edit, page = app.ctx.providers[5], app.ctx.providers[12]
             assert page._destructive() is edit.destructive_enabled is False and page._live_frame() is None
             assert app.robot.providers == app.ctx.providers and app.discovery.ctx is app.ctx
             assert app.extras.rooms == app.discovery._room_ids  # F9

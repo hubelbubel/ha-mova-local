@@ -10,7 +10,8 @@ Routes (peer class "ha"; bodies are JSON objects, unknown keys refused with 400)
     GET  /api/rooms                {"map": bool, "pending": [kinds not yet confirmed by the map, see below],
                                     "customized_cleaning": bool | None, "order_form": str | None,
                                     "order": [ids], "rooms": [{"id", "name", "hidden", "order", "suction", "water",
-                                    "water_level", "times", "extra", "material", "direction"}], "unpinned": [...]}
+                                    "water_level", "times", "extra", "material", "direction"}], "unpinned": [...],
+                                    "robot": {"name", "entity_prefix"} | None: the robot this answer is about}
                                     `water` is raw (wetness 5/16/27 = level 1/2/3; other raw values: level None).
                                     `extra` = payload values after the first four (mode, mopping...), raw [unpinned].
     POST /api/rooms/settings       {"room": id, at least one of: "suction" 0..3, "water" 1..3 (level) or "wetness"
@@ -143,7 +144,8 @@ class Rooms:
     commands = {}
     send_commands = {}
 
-    def __init__(self, store, map_id=lambda: None, saved_model=lambda: None):
+    def __init__(self, store, map_id=lambda: None, saved_model=lambda: None, robot=None):
+        self.robot = robot  # {"name", "entity_prefix"}
         self.store, self.map_id, self.saved_model = store, map_id, saved_model
         self._last = {}  # kind key -> (model value when sent, payload sent, _now() when sent), code-0 writes only
         self._lock = asyncio.Lock()
@@ -317,7 +319,7 @@ class Rooms:
         custom = ctx.value(*CUSTOMISED_CLEANING)
         out = {"map": False, "pending": [], "customized_cleaning": None if custom is None else bool(custom),
                "order_form": None,
-               "order": [], "rooms": [], "unpinned": list(UNPINNED)}
+               "order": [], "rooms": [], "unpinned": list(UNPINNED), "robot": self.robot}
         m = ctx.map
         if not isinstance(m, dict) or m.get("raw") is None:
             return 200, out, {}

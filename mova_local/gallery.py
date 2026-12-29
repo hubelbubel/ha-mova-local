@@ -15,6 +15,11 @@ Routes:
     POST /api/gallery/wifi_map  body {}      action 6/4: the robot makes a new Wi-Fi map [unpinned: what it uploads]
     GET  /api/gallery/recovery_map?n=<n>     PNG of recovery entry n (`rismobj` upload)
     GET  /api/gallery/history_map?n=<n>      PNG of history entry n (event 4.1 piid 9 upload), newest first
+    GET  /api/map/path                       the path of the running or last clean, collected from the live frames
+    GET  /api/map/path?history=<n>           the path stored in history map n
+        {"available": bool, "reason": str | None, "source": "live" | "history", "map_id", "time": s | None (live),
+         "length": metres, "segments": [{"type": "sweep" | "mop" | "sweep_and_mop", "points": [[x, y], ...]}]}
+        in robot millimetres, 404 with available false when there is none
 
 Object names (6.9, `rismobj`, 4.1 piid 9) are robot data: they reach the disk only through store.resolve_upload,
 exact lookup, and never appear in the index or a log line (they carry the DID, R6).
@@ -22,7 +27,7 @@ exact lookup, and never appear in the index or a log line (they carry the DID, R
 import json
 import urllib.parse
 
-from . import frames, mapdata, mapimg
+from . import frames, mapdata, mapimg, path as path_mod
 from .photos import Photos
 
 RECOVERY_LIST = (6, 9)  # [T types.py:1682]: JSON with object_name/obj_name, or the bare name [T device.py:974-989]
@@ -143,6 +148,20 @@ def history_list(events):
     return out[:HISTORY_MAX]
 
 
+def _tr(frame):
+    """The `tr` text of a frame's tail, or None when it holds no path."""
+    tr = mapimg.tail_json(frame).get("tr")
+    return tr if isinstance(tr, str) and path_mod.TOKEN.search(tr) else None
+
+
+def path_answer(source, tr, map_id, t):
+    segments = path_mod.parse(tr)
+    if not segments:
+        return _na("no path in this map" if source == "history" else "no path yet")
+    return 200, {"available": True, "reason": None, "source": source, "map_id": map_id, "time": t,
+                 "length": path_mod.length(segments), "segments": segments}, {}
+
+
 # ---------- the provider ----------
 
 class _Robot:
@@ -162,8 +181,9 @@ class Gallery:
     commands = {}
     send_commands = {}
 
-    def __init__(self, store, saved_map_file, request_photos=True):
+    def __init__(self, store, saved_map_file, request_photos=True, live=lambda: ("", None)):
         self.store, self.saved_map_file, self.request_photos = store, saved_map_file, request_photos
+        self._live_path = live  # () -> (collected `tr` text, newest live Frame or None)
         self._photos = None
         self.routes = {
             ("GET", "/api/gallery"): (self._index, "ha"),
@@ -173,6 +193,7 @@ class Gallery:
             ("POST", "/api/gallery/wifi_map"): (self._wifi_request, "ha"),
             ("GET", "/api/gallery/recovery_map"): (self._recovery_map, "ha"),
             ("GET", "/api/gallery/history_map"): (self._history_map, "ha"),
+            ("GET", "/api/map/path"): (self._path, "ha"),
         }
 
     def photos(self, ctx):
@@ -257,8 +278,9 @@ class Gallery:
                              "available": reason is None, "reason": reason})
         history = []
         for n, item in enumerate(self._history()):
-            reason = self._history_frame(item)[1]
-            history.append({"n": n, "time": item[0], "available": reason is None, "reason": reason})
+            frame, reason = self._history_frame(item)
+            history.append({"n": n, "time": item[0], "available": reason is None, "reason": reason,
+                            "path": frame is not None and _tr(frame) is not None})
         return 200, {"obstacles": obstacle_list(ctx.map), "saved_maps": saved, "recovery_maps": recovery,
                      "history_maps": history}, {}
 
@@ -313,3 +335,13 @@ class Gallery:
         frame, reason = self._history_frame(items[n]) if n is not None and n < len(items) else (None, "no map")
         png, reason = render_frame(frame) if frame is not None else (None, reason)
         return _png(png) if png else _na(reason)
+
+    async def _path(self, ctx, req, body):
+        if "history" not in urllib.parse.parse_qs(req.query or "", keep_blank_values=True):
+            tr, live = self._live_path()
+            return path_answer("live", tr, live.map_id if live is not None else None, None)
+        n, items = _int_arg(req, "history"), self._history()
+        if n is None or n >= len(items):
+            return _na("no map")
+        frame, reason = self._history_frame(items[n])
+        return path_answer("history", _tr(frame), frame.map_id, items[n][0]) if frame is not None else _na(reason)

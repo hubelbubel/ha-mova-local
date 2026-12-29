@@ -8,6 +8,7 @@ import asyncio
 import itertools
 import json
 import logging
+import re
 import time
 
 from . import entities, queries
@@ -56,6 +57,7 @@ ENTITY = ((4, 1), (4, 6), (4, 17), (4, 18), (4, 26), (4, 40), (4, 41), (4, 45), 
           (28, 47), (30, 1), (30, 2))
 SAFETY_BUSY = 60.0  # ENTITIES §4.1 [inferred]: seconds between safety polls while a task is open or off the dock
 SAFETY_IDLE = 300.0  # docked, no task
+MODEL = re.compile(r"[a-z]{2,16}\.vacuum\.[a-z0-9]{2,16}")
 
 
 
@@ -101,6 +103,7 @@ class Robot:
         self.broker, self.guard, self.cfg, self._clock, self._poll_delay = broker, guard, cfg, clock, poll_delay
         self.providers = tuple(providers)  # their `poll` pairs are read with ENTITY (provider.py)
         self.polled = False  # True once a full read (CORE, EXTRA and, for `all`, ENTITY) has succeeded
+        self.reported_model = None  # the model in the robot's own topics
         self.firmware = None
         self.remember_firmware = lambda fw: None  # __main__: persist it, the robot reports it only now and then
         self.otc = {}  # last _otc.info params from the robot (HA-INTEGRATION §3.4)
@@ -291,6 +294,8 @@ class Robot:
         if seen not in self._seen_kinds and len(self._seen_kinds) < 64:
             self._seen_kinds.add(seen)
             log.info("first robot publish on /%s/", seen[0])
+        if kind == "status" and len(parts) > 4 and MODEL.fullmatch(parts[4]):
+            self.reported_model = parts[4]  # /status/<DID>/<uid>/<model>/<region>/: the robot's own model
         if kind == "w":
             return  # heartbeat: last seen only
         msg = _json(payload)

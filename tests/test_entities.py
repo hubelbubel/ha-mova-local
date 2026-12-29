@@ -393,6 +393,20 @@ def test_four_routes_on_the_v50(values, key):
     assert e.select_write(cache(values), "cleaning_route", "deep") is None
 
 
+@pytest.mark.parametrize("model", ["mova.vacuum.r9504a", "mova.vacuum.r2427a"])  # E40 Ultra, E30 Ultra
+def test_mop_routes_only_where_the_robot_mops_alone(model):
+    assert list(e.select_options("cleaning_route", model)) == ["quick", "standard", "intensive", "deep"]
+    for bits, name in ((0, "sweeping_and_mopping"), (1, "mopping"), (2, "sweeping"), (3, "mopping_after_sweeping")):
+        c = cache({(4, 23): bits, (4, 50): smart(CleanRoute=3)})
+        assert e.mode(c) == name
+        ok = name in ("mopping", "mopping_after_sweeping")
+        assert e.select(c, "cleaning_route", model)[0] == ("deep" if ok else "standard")
+        assert e.select_write(c, "cleaning_route", "deep", model) == (
+            ((4, 50), '{"k":"CleanRoute","v":3}') if ok else None)
+        assert e.select_write(c, "cleaning_route", "quick", model) == ((4, 50), '{"k":"CleanRoute","v":4}')
+    assert e.select_write(cache({}), "cleaning_route", "intensive", model) is None  # mode unknown
+
+
 GENIUS = {(4, 50): smart(SmartHost=1, CleanRoute=1)}
 PLAIN = {(4, 50): smart(SmartHost=0, CleanRoute=1), (4, 23): 0, (4, 26): 0, (4, 7): 0, (28, 46): 0}  # sweeping and mopping, no task
 

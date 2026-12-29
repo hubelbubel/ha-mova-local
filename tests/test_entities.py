@@ -393,7 +393,7 @@ def test_four_routes_on_the_v50(values, key):
     assert e.select_write(cache(values), "cleaning_route", "deep") is None
 
 
-@pytest.mark.parametrize("model", ["mova.vacuum.r9504a", "mova.vacuum.r2427a"])  # E40 Ultra, E30 Ultra
+@pytest.mark.parametrize("model", ["mova.vacuum.r9504a", "mova.vacuum.r2427a", "dreame.vacuum.r2427a"])  # E40 Ultra, E30 Ultra (both brands)
 def test_mop_routes_only_where_the_robot_mops_alone(model):
     assert list(e.select_options("cleaning_route", model)) == ["quick", "standard", "intensive", "deep"]
     for bits, name in ((0, "sweeping_and_mopping"), (1, "mopping"), (2, "sweeping"), (3, "mopping_after_sweeping")):

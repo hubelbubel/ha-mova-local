@@ -4,6 +4,7 @@
 
 - iPhone: Die Seite reicht jetzt bis zum unteren Bildschirmrand, und die Navigationsleiste sitzt tiefer.
 - iPhone: Der leere Streifen unter der Kopfzeile von Home Assistant ist weg.
+- E30 Ultra: Meldet er sich als „dreame.vacuum.r2427a“, wird er jetzt erkannt. Der Hinweis dazu entfällt, und die Routen „Intensiv“ und „Tief“ stehen beim Wischen zur Wahl.
 
 ## 0.4.4
 

@@ -5,6 +5,7 @@ Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history
 ## 0.4.5
 
 - **The app page fills the iPhone screen.** Inside Home Assistant it left the height of the notch free below the header and ended above the home indicator. It now asks Home Assistant for the full height and keeps clear of the edges itself; the navigation bar sits lower.
+- **E30 Ultra that calls itself `dreame.vacuum.r2427a`.** Models are now compared without the brand in front, so it gets its name, the routes intensive and deep for mopping, and no more hint about a different model.
 
 ## 0.4.4
 

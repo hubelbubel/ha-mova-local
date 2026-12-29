@@ -53,13 +53,16 @@ function draw() {
   page.querySelector("a.line").href = "setup";
 }
 
-const modelName = model => (R.data.models.find(m => m.model === model) || {}).name || model;
+// The same robot may call itself mova.vacuum.r2427a or dreame.vacuum.r2427a: only the last part names the model.
+const code = model => model.split(".").pop();
+const known = model => R.data.models.find(m => code(m.model) === code(model));
+const modelName = model => (known(model) || {}).name || model;
 
 function card(r) {
   const state = !r.running ? "Wird nach dem Neustart verbunden" : r.online ? "Verbunden" : "Nicht verbunden";
   const facts = [["Modell", modelName(r.model)], ["IP-Adresse", r.ip || (r.seen_ip ? r.seen_ip + " (automatisch)" : "automatisch")],
     r.battery !== null && r.battery !== undefined ? ["Akku", r.battery + " %"] : null, r.firmware ? ["Firmware", r.firmware] : null].filter(Boolean);
-  const wrong = r.seen_model && r.seen_model !== r.model, away = r.ip && r.seen_ip && r.seen_ip !== r.ip;
+  const wrong = r.seen_model && code(r.seen_model) !== code(r.model), away = r.ip && r.seen_ip && r.seen_ip !== r.ip;
   return el("article", "card", el("div", "head with", el("span", "badge", icon("robot")),
     el("div", null, el("h2", null, r.name), el("p", "sub", el("span", r.online ? "dot on" : "dot"), state)),
     iconButton(r.name + " bearbeiten", "edit", () => sheet(r))),
@@ -91,9 +94,9 @@ async function save(list) {
 
 function sheet(r, ip) {
   const name = textInput(r ? r.name : "", 40), address = textInput(r ? r.ip : ip, 45), models = R.data.models;
-  const start = r ? r.model : models[0].model, own = !models.some(m => m.model === start);
-  const model = select([...models.map(m => [m.model, m.name]), ["other", "Anderes Modell"]], own ? "other" : start);
-  const code = textInput(own ? start : "", 40), codeField = field("Modellkennung", code, "Zum Beispiel mova.vacuum.r9504a. Nach dem Verbinden zeigt diese Seite, als was sich der Roboter meldet.");
+  const start = r ? r.model : models[0].model, own = !known(start);
+  const model = select([...models.map(m => [m.model, m.name]), ["other", "Anderes Modell"]], own ? "other" : known(start).model);
+  const typed = textInput(own ? start : "", 40), codeField = field("Modellkennung", typed, "Zum Beispiel mova.vacuum.r9504a. Nach dem Verbinden zeigt diese Seite, als was sich der Roboter meldet.");
   const error = el("p", "hint bad"), single = r && r.main && R.data.robots.length === 1;
   codeField.hidden = !own;
   error.hidden = true;
@@ -104,7 +107,7 @@ function sheet(r, ip) {
     if (!r && !name.value && model.value !== "other") name.value = model.selectedOptions[0].textContent;
   });
   const store = async () => {
-    const next = {id: r ? r.id : null, name: name.value.trim(), ip: address.value.trim(), model: model.value === "other" ? code.value.trim() : model.value};
+    const next = {id: r ? r.id : null, name: name.value.trim(), ip: address.value.trim(), model: model.value === "other" ? typed.value.trim() : code(model.value) === code(start) ? start : model.value};
     const list = r ? rows().map(x => (x.id === r.id ? next : x)) : [...rows(), next];
     const why = await save(list);
     error.textContent = why || "";

@@ -464,15 +464,20 @@ ROUTE_WRITE = {"quick": int(t.CleaningRoute.QUICK), "standard": int(t.CleaningRo
 # (r9504a) and the E30 Ultra (r2427a) it offers intensive and deep only for mopping and mopping after sweeping (user
 # report). Other models keep Tasshack's two until a user confirms the same there.
 FOUR_ROUTES = ("quick", "standard", "intensive", "deep")
-FOUR_ROUTE_MODELS = {"mova.vacuum.r2582a"}
-MOP_ROUTE_MODELS = {"mova.vacuum.r9504a", "mova.vacuum.r2427a"}
+FOUR_ROUTE_MODELS = {"r2582a"}  # by model_code: the same E30 Ultra calls itself dreame.vacuum.r2427a (user screenshot)
+MOP_ROUTE_MODELS = {"r9504a", "r2427a"}
 MOP_ROUTES, MOP_ROUTE_MODES = ("intensive", "deep"), ("mopping", "mopping_after_sweeping")
+
+
+def model_code(model):
+    """"r2427a" of "dreame.vacuum.r2427a": the part that names the robot, whatever the brand before it."""
+    return (model or "").rpartition(".")[2]
 
 
 def select_options(suffix, model=None):
     """The options of a select on this robot model. A MOP_ROUTE_MODELS robot lists all four routes in every mode
     (Home Assistant would drop a changing list); select_write refuses intensive and deep outside MOP_ROUTE_MODES."""
-    if suffix == "cleaning_route" and model in FOUR_ROUTE_MODELS | MOP_ROUTE_MODELS:
+    if suffix == "cleaning_route" and model_code(model) in FOUR_ROUTE_MODELS | MOP_ROUTE_MODELS:
         return FOUR_ROUTES
     return SELECTS[suffix][1]
 
@@ -511,7 +516,8 @@ def select(c, suffix, model=None):
     elif suffix == "cleaning_route":
         value = auto_switch(c, CLEAN_ROUTE)
         key = {4: "quick", 1: "standard"}.get(value)
-        if model in FOUR_ROUTE_MODELS or (model in MOP_ROUTE_MODELS and mode(c) in (None, *MOP_ROUTE_MODES)):
+        code = model_code(model)
+        if code in FOUR_ROUTE_MODELS or (code in MOP_ROUTE_MODELS and mode(c) in (None, *MOP_ROUTE_MODES)):
             key = t.CLEANING_ROUTE_NAMES.get(value)
         elif value in (2, 3) and mode(c) in ("sweeping", "sweeping_and_mopping"):
             key = "standard"  # [Tasshack: cleaning_route]
@@ -557,7 +563,7 @@ def select_write(c, suffix, option, model=None):
     if suffix == "cleangenius":
         return (4, 50), json.dumps({"k": SMART_HOST, "v": SELECTS[suffix][1].index(option)}, separators=(",", ":"))
     if suffix == "cleaning_route":
-        if model in MOP_ROUTE_MODELS and option in MOP_ROUTES and mode(c) not in MOP_ROUTE_MODES:
+        if model_code(model) in MOP_ROUTE_MODELS and option in MOP_ROUTES and mode(c) not in MOP_ROUTE_MODES:
             return None
         return (4, 50), json.dumps({"k": CLEAN_ROUTE, "v": ROUTE_WRITE[option]}, separators=(",", ":"))
     if suffix == "cleaning_mode":

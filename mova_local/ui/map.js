@@ -163,13 +163,16 @@ function weekText(week) {
 
 // ---------------------------------------------------------------- talking to the add-on
 
+// "?robot=<entity prefix>" when the page was opened for another robot than the first one (the app page's link does it)
+const ROBOT = typeof location !== "undefined" && /^\?robot=[a-z0-9_]+$/.test(location.search) ? location.search : "";
+
 async function request(method, path, body) {
   const init = {method, cache: "no-store", headers: {}};
   if (body !== undefined) {
     init.headers = {"Content-Type": "application/json"};
     init.body = JSON.stringify(body);
   }
-  return fetch(path, init);
+  return fetch(path + ROBOT.replace("?", path.includes("?") ? "&" : "?"), init);
 }
 
 async function readJson(r) {
@@ -413,7 +416,7 @@ function render() {
   const m = S.map, img = $("map-img");
   $("map-note").textContent = m && !m.map ? m.reason : "";
   if (m && m.map) {
-    img.src = "api/map/image?map=" + m.map_id + "&v=" + Date.now();
+    img.src = "api/map/image?map=" + m.map_id + "&v=" + Date.now() + ROBOT.replace("?", "&");
     img.alt = "Image of the saved map " + m.name;
     img.hidden = false;
   } else {

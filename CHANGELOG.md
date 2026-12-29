@@ -2,6 +2,19 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history.
 
+## 0.4.0
+
+First version of this fork.
+
+- **New page, in German.** The panel opens on the map, made for a phone: tap a zone, wall, carpet or piece of furniture, drag it, pull its corners, delete it; undo and redo before anything is sent, then one save button. Rooms are picked on the map: name, floor, suction, water, order, merge and split. Saved maps, backups and earlier edits are one menu away. The older pages stay at `/map` and `/setup`.
+- **Every robot, not only the first.** The map, rooms, gallery, vault and path routes answer for the robot named by `?robot=<entity prefix>`; `/api/state` and `/api/rooms` say which robot they are about (#55).
+- **Several robots without JSON.** The tab "Roboter" adds, changes and removes them, shows what each one reports, and offers a robot that dials in and is not set up yet. See [docs/MULTI-ROBOT.md](docs/MULTI-ROBOT.md).
+- **The robot's path.** `GET /api/map/path` gives the path of the running or last clean, `?history=<n>` that of an earlier one. The path now starts over with every task, whoever starts it (#54).
+- **Route `intensive` and `deep` on the E40 Ultra and E30 Ultra**, in the mopping modes (#29).
+- **Moving here** from the add-on this was forked from: one button takes over its options, robots, maps and backups. See [docs/UMZUG.md](docs/UMZUG.md) (German). The add-on asks for the Supervisor role `backup` for it.
+
+Not tested on a robot yet: the two routes, the path on the E40 and E30, map edits of a second robot, and the move.
+
 ## 0.3.20
 
 After a licence switch or rollback, the setup page now reads back the licence the robot runs and says when the robot kept its old one. Some models accept the switch without an error and stay on `ali`, so their real-time video cannot start: the P10 Pro Ultra ([#23](https://github.com/JustAnotherPU/mova-local-ha/issues/23)) and the US X50 ([#2](https://github.com/JustAnotherPU/mova-local-ha/issues/2)). The page used to show the new licence as active anyway.

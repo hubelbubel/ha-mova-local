@@ -46,6 +46,7 @@ from mova_local import migrate, robots  # noqa: E402
 from mova_local import camera, cruise, extras, settings, shortcuts, station, takephoto, tasks, teasepet, web  # noqa: E402,E501
 from mova_local.config import Config  # noqa: E402
 from mova_local.frames import Frame, encode  # noqa: E402
+from mova_local.ui import app as app_page  # noqa: E402
 from mova_local.ui import map as map_page  # noqa: E402
 from mova_local.ui import setup as setup_page  # noqa: E402
 
@@ -288,10 +289,10 @@ def test_startup_smoke_every_provider_route_and_suffix(tls_files, tmp_path, fake
             kinds = [type(p) for p in app.ctx.providers]
             assert kinds == [tasks.Tasks, station.Station, settings.Settings, gallery.Gallery, rooms.Rooms,
                              mapedit.MapEdit, onboard.Onboard, entry.SetupRoutes, entry.MapRequest,
-                             robots.Robots, migrate.Migrate, setup_page.SetupPage,
+                             robots.Robots, migrate.Migrate, setup_page.SetupPage, app_page.AppPage,
                              map_page.MapPage, shortcuts.Shortcuts, cruise.Cruise, camera.FillLight,
                              teasepet.TeasePet, takephoto.TakePhoto]
-            edit, page = app.ctx.providers[5], app.ctx.providers[12]
+            edit, page = app.ctx.providers[5], app.ctx.providers[13]
             assert page._destructive() is edit.destructive_enabled is False and page._live_frame() is None
             assert app.robot.providers == app.ctx.providers and app.discovery.ctx is app.ctx
             assert app.extras.rooms == app.discovery._room_ids  # F9

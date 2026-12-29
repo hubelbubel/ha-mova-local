@@ -40,6 +40,7 @@ from . import album, cruise, gallery, mapedit, migrate, onboard, photo_export, r
 from . import tasks, teasepet
 from . import mqtt_codec as m
 from . import takephoto, uploads, voices, web
+from .ui import app as app_page
 from .ui import map as map_page
 from .ui import setup as setup_page
 from .broker import Broker, tls_context
@@ -675,7 +676,8 @@ async def start(cfg, root, host=None):
         robots.Robots(store, lambda: robots.from_config(onboard.apply(options, store)),
                       lambda: [(robots.MAIN, app)] + [(x.store.root.name, x) for x in app.extra]),
         migrate.Migrate(store, _token, SUPERVISOR),
-        setup_page.SetupPage(),  # O4: "/", "/setup", "/setup.css", "/setup.js" (ingress)
+        setup_page.SetupPage(),  # O4: "/setup", "/setup.css", "/setup.js" (ingress)
+        app_page.AppPage(),  # "/", "/app" and its files (ingress)
         map_page.MapPage(forward.saved_map_file, lambda: forward.live, lambda: edit.destructive_enabled),  # F8
         shortcuts.Shortcuts(guard, store, sel, functools.partial(rooms.selected_model, forward.saved_map_file)),  # PLAN3: shortcut edits (4/8), cruise schedules (8.5)
         cruise.Cruise(sel),

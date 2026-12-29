@@ -36,9 +36,11 @@ import time
 from types import SimpleNamespace
 
 from . import cloud_api, config, dnsd, extras, hass_ws, httpd, hub, mapdata, mapvault, preflight, provider, say
-from . import album, cruise, gallery, mapedit, onboard, photo_export, rooms, settings, shortcuts, station, tasks, teasepet
+from . import album, cruise, gallery, mapedit, migrate, onboard, photo_export, robots, rooms, settings, shortcuts, station
+from . import tasks, teasepet
 from . import mqtt_codec as m
 from . import takephoto, uploads, voices, web
+from .ui import app as app_page
 from .ui import map as map_page
 from .ui import setup as setup_page
 from .broker import Broker, tls_context
@@ -380,6 +382,32 @@ async def run_preflight(app):
     return ctx, out
 
 
+class MapRequest:
+    """POST /api/map/request of one robot. owner: the app (first robot) or an extra robot's parts."""
+    name = "map_request"
+    poll = ()
+    commands = {}
+    send_commands = {}
+
+    def __init__(self, owner):
+        self.owner = owner
+        self.routes = {("POST", "/api/map/request"): (self._map_request, "ingress")}
+
+    def configs(self, ctx):
+        return ()
+
+    def states(self, ctx):
+        return {}
+
+    async def _map_request(self, ctx, req, body):
+        if body:
+            return 400, {"ok": False, "error": "send {}"}, {}
+        frame = await request_frame(self.owner, ("map_request",))
+        if frame is None:
+            return 502, {"ok": False, "error": "the robot sent no map frame"}, {}
+        return 200, {"ok": True, "map_id": frame.map_id, "frame_id": frame.frame_id}, {}
+
+
 class SetupRoutes:
     name = "setup"
     poll = ()
@@ -391,8 +419,7 @@ class SetupRoutes:
         self._lock = asyncio.Lock()
         self._tasks = set()
         self.routes = {("GET", "/api/setup/preflight"): (self._preflight, "ingress"),
-                       ("POST", "/api/setup/restart"): (self._restart, "ingress"),
-                       ("POST", "/api/map/request"): (self._map_request, "ingress")}
+                       ("POST", "/api/setup/restart"): (self._restart, "ingress")}
 
     def configs(self, ctx):
         return ()
@@ -408,14 +435,6 @@ class SetupRoutes:
                 self.at = loop.time()
         return 200, {"ok": True, "checks": self.results, "dns_names": dns_names(self.app.cfg),
                      "dns_overrides": dns_overrides(self.app.cfg)}, {}
-
-    async def _map_request(self, ctx, req, body):
-        if body:
-            return 400, {"ok": False, "error": "send {}"}, {}
-        frame = await request_frame(self.app, ("map_request",))
-        if frame is None:
-            return 502, {"ok": False, "error": "the robot sent no map frame"}, {}
-        return 200, {"ok": True, "map_id": frame.map_id, "frame_id": frame.frame_id}, {}
 
     async def _restart(self, ctx, req, body):
         if body:
@@ -506,16 +525,21 @@ def _live_map(owner, forward, broker, tasks):
     return take_frame
 
 
-def robot_store(root, cfg):
-    """An extra robot's own /data folder (DID, events, uploads, map vault): /data/robots/<device_name as in its
-    entity ids>. Renaming the robot starts a new folder."""
-    return Store(os.path.join(root, "robots", config._slug(cfg.device_name)))
+def robot_store(root, cfg, folder=None):
+    """An extra robot's own /data folder (DID, events, uploads, map vault): /data/robots/<folder>, its id in robots.json,
+    or <device_name as in its entity ids> when the options name the robots (renaming it then starts a new folder)."""
+    return Store(os.path.join(root, "robots", folder or config._slug(cfg.device_name)))
+
+
+def _about(cfg):
+    """Which robot an answer is about (/api/state, /api/rooms): these routes need no login, so never its DID."""
+    return {"name": cfg.device_name, "entity_prefix": slug(cfg.device_name)}
 
 
 def _extra_robot(app, cfg, store, setup_mode):
     """One extra robot's parts on its own BrokerView of the shared broker: robot, map, uploads, every provider that
-    gives Home Assistant entities, photo export. The ingress pages, the hub, the album export, TTS and the integration
-    API stay with the first robot (config.robot_configs)."""
+    gives Home Assistant entities, the map page's data, photo export. The setup page, the hub, the album export, TTS and
+    the integration API stay with the first robot (config.robot_configs)."""
     did = cfg.device_id or store.did()  # R7: configured, else persisted on first sight
     broker = app.broker.add_robot(did, cfg.device_ip, learn_did=None if cfg.device_id else store.set_did)
     store.album_enabled = False  # R22: the album export is the first robot's only
@@ -537,18 +561,24 @@ def _extra_robot(app, cfg, store, setup_mode):
         tasks.Tasks(),
         station.Station(robot, store),
         settings.Settings(),
-        robot_gallery := gallery.Gallery(store, forward.saved_map_file, cfg.obstacle_photos),
-        rooms.Rooms(store, sel, model),
+        robot_gallery := gallery.Gallery(store, forward.saved_map_file, cfg.obstacle_photos,
+                                        lambda: (forward.path, forward.live)),
+        rooms.Rooms(store, sel, model, _about(cfg)),
         edit,
+        map_page.MapPage(forward.saved_map_file, lambda: forward.live, lambda: edit.destructive_enabled),
         shortcuts.Shortcuts(guard, store, sel, model),
         cruise.Cruise(sel),
         FillLight(camera),
         teasepet.TeasePet(),
         takephoto.TakePhoto(camera, lambda: robot.connected_at, None),
     ]
-    robot.providers = tuple(providers)
     x = SimpleNamespace(cfg=cfg, store=store, broker=broker, guard=guard, robot=robot, camera=camera, forward=forward,
-                        ctx=MapContext(robot, providers), discovery=None, photo_export=None)
+                        ctx=None, discovery=None, photo_export=None, saved_map_file=forward.saved_map_file)
+    providers.append(MapRequest(x))
+    robot.providers = tuple(providers)
+    x.ctx = MapContext(robot, providers)
+    x.state = lambda: {**robot.state(), "robot": _about(cfg), "setup_mode": setup_mode,
+                       "photo_export": x.photo_export.status() if x.photo_export is not None else None}
     take_frame = _live_map(x, forward, broker, app.tasks)
     x.uploads_handler = uploads.Uploads(store, cfg.device_ip, vault=vault, on_frame=take_frame)
     x.extras = extras.Extras(robot, store, map_id=sel)
@@ -570,7 +600,7 @@ async def start(cfg, root, host=None):
     """Build and start every listener. Returns a namespace of the parts. host: bind everything there (tests)."""
     store = Store(root)
     options = cfg  # raw add-on options: onboard tells an option apart from a setup.json value
-    cfg = onboard.apply(options, store)
+    cfg = robots.apply(onboard.apply(options, store), store)
     if host is None and _token() is None:  # no Supervisor; before anything listens (tests pass host)
         standalone = os.environ.get("MOVA_LOCAL_STANDALONE") == "1"  # set by the root Dockerfile only
         web.without_supervisor(standalone)
@@ -608,7 +638,7 @@ async def start(cfg, root, host=None):
     where = binds(cfg, host)
     app = SimpleNamespace(cfg=cfg, store=store, setup_mode=setup_mode, hub=None, dns=None, dns_error=None,
                           api_server=None, uploads=None, uploads_handler=None, discovery=None, robot_peer=None,
-                          held=set(), tasks=set(), photo_export=None, album=None, take_photo=None)
+                          held=set(), tasks=set(), photo_export=None, album=None, take_photo=None, extra=[])
     app.ports = port_list(cfg, setup_mode)
     app.port_results = await preflight.check_ports(app.ports)  # O1: before our own listeners hold them
 
@@ -636,12 +666,18 @@ async def start(cfg, root, host=None):
         tasks.Tasks(),
         station.Station(robot, store),  # before settings: on a shared suffix the first provider wins (provider.py)
         settings.Settings(),
-        app_gallery := gallery.Gallery(store, forward.saved_map_file, cfg.obstacle_photos),
-        rooms.Rooms(store, sel, functools.partial(rooms.selected_model, forward.saved_map_file)),  # nsm: map id, /9
+        app_gallery := gallery.Gallery(store, forward.saved_map_file, cfg.obstacle_photos,
+                                        lambda: (forward.path, forward.live)),
+        rooms.Rooms(store, sel, functools.partial(rooms.selected_model, forward.saved_map_file), _about(cfg)),  # nsm: map id, /9
         edit,
         onboard.Onboard(store, options, camera=camera),  # the camera PIN routes (PLAN3 slice D)
         app.setup_routes,
-        setup_page.SetupPage(),  # O4: "/", "/setup", "/setup.css", "/setup.js" (ingress)
+        MapRequest(app),
+        robots.Robots(store, lambda: robots.from_config(onboard.apply(options, store)),
+                      lambda: [(robots.MAIN, app)] + [(x.store.root.name, x) for x in app.extra]),
+        migrate.Migrate(store, _token, SUPERVISOR),
+        setup_page.SetupPage(),  # O4: "/setup", "/setup.css", "/setup.js" (ingress)
+        app_page.AppPage(),  # "/", "/app" and its files (ingress)
         map_page.MapPage(forward.saved_map_file, lambda: forward.live, lambda: edit.destructive_enabled),  # F8
         shortcuts.Shortcuts(guard, store, sel, functools.partial(rooms.selected_model, forward.saved_map_file)),  # PLAN3: shortcut edits (4/8), cruise schedules (8.5)
         cruise.Cruise(sel),
@@ -669,7 +705,7 @@ async def start(cfg, root, host=None):
             task.add_done_callback(app.tasks.discard)
     broker.on_robot_peer(on_robot_peer)
     # extra robots' slots exist before the listener opens, so no robot is refused while start() runs
-    app.extra = [_extra_robot(app, xcfg, robot_store(root, xcfg), setup_mode)
+    app.extra = [_extra_robot(app, xcfg, robot_store(root, xcfg, robots.folder(store, xcfg)), setup_mode)
                  for xcfg in config.robot_configs(cfg)[1:]]
 
     if not setup_mode:
@@ -714,7 +750,7 @@ async def start(cfg, root, host=None):
         log.warning("album_export needs photo_export on (and a TLS pair): album export is not running")
 
     def state():
-        return {**robot.state(), "setup_mode": setup_mode,
+        return {**robot.state(), "robot": _about(cfg), "setup_mode": setup_mode,
                 "photo_export": app.photo_export.status() if app.photo_export is not None else None,
                 "album_export": app.album.status() if app.album is not None and app.album.sink is not None else None,
                 "take_photo": app.take_photo.status() if app.take_photo is not None else None,
@@ -725,7 +761,8 @@ async def start(cfg, root, host=None):
     # inferred: a debug get is one raw call (no blocks of 12, no cache update, no push to the integration)
     app.web = await web.serve(where["web"], cfg.web_port, state,
                               lambda method, params: robot.call(method, params, web.COMMAND_TIMEOUT, DEBUG),
-                              camera, app.extras, app.say, forward.saved_map_file, ctx=ctx, device_ip=cfg.device_ip)
+                              camera, app.extras, app.say, forward.saved_map_file, ctx=ctx, device_ip=cfg.device_ip,
+                              robot=slug(cfg.device_name), more={slug(x.cfg.device_name): x for x in app.extra})
     app.held.add((cfg.web_port, "tcp"))
     if cfg.mqtt_host and not setup_mode:  # RULES §2: empty = no discovery entities
         app.discovery = Discovery(cfg, broker, robot, store, app.extras, voices.Voices(robot, cfg), forward, ctx=ctx,

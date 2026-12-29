@@ -14,6 +14,7 @@ import itertools
 import logging
 import re
 import ssl
+import time
 
 from . import mqtt_codec as m
 
@@ -23,6 +24,7 @@ ROBOT_PREFIX = "device_"
 KEEPALIVE_FACTOR = 1.5  # MQTT 3.1.1 §3.1.2.10
 CONNECT_TIMEOUT = 10.0  # inferred: seconds a fresh socket may take to send CONNECT
 HANDSHAKE_TIMEOUT = 10.0  # inferred: seconds for the TLS handshake after the TCP accept
+MAX_REFUSED = 16  # addresses of unknown robots kept for the Robots page
 MAX_PEERS = 64  # per-peer counters kept; later peers are added up under "other" (a LAN scan cannot grow it)
 _DID = re.compile(r"-?[0-9]{1,20}")  # some robots have a negative DID: client id device_-<digits> (issue #1)
 # CONNACK return codes
@@ -98,6 +100,7 @@ class _Slot:
         self.session = None  # the current device_<DID> session
         self.publish_cbs, self.state_cbs, self.peer_cbs = [], [], []
         self.peer_reported = False
+        self.peer = None  # address of the current or last session
 
 
 class Broker:
@@ -109,6 +112,7 @@ class Broker:
         # the first robot's callback lists, under the names they always had
         self._publish_cbs, self._state_cbs, self._peer_cbs = first.publish_cbs, first.state_cbs, first.peer_cbs
         self.integration_api = integration_api
+        self.refused = {}  # address of a robot no slot takes -> loop time of its last try (the Robots page)
         self._counters = {}  # peer IP -> {"tcp_accepted": n, "tls_failed": n} (PHASE2 D2 step 3)
         self._keepalive_factor = keepalive_factor
         self.sessions = {}  # client id -> current session
@@ -148,6 +152,8 @@ class Broker:
             peer = "other"
         counts = self._counters.setdefault(peer, {"tcp_accepted": 0, "tls_failed": 0})
         counts[key] += 1
+
+    peer = property(lambda self: self._slots[0].peer)
 
     @property
     def robot_online(self):
@@ -322,7 +328,11 @@ class Broker:
             peer = _peer_ip((s.writer.get_extra_info("peername") or ("",))[0])
             slot, why = self._match(did, peer)
             if slot is None:
+                if peer and (peer in self.refused or len(self.refused) < MAX_REFUSED):
+                    self.refused[peer] = time.monotonic()
                 return self._refuse(s, _NOT_AUTHORISED, why)
+            self.refused.pop(peer, None)
+            slot.peer = peer
             if slot.did is None:
                 if slot.learn_did:
                     slot.learn_did(did)  # persist before use (RULES §2 device_id)
@@ -405,6 +415,7 @@ class BrokerView:
 
     did = property(lambda self: self._slot.did)
     device_ip = property(lambda self: self._slot.device_ip)
+    peer = property(lambda self: self._slot.peer)
 
     @property
     def robot_online(self):

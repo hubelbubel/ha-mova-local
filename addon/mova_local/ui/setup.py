@@ -1,7 +1,7 @@
 """The setup page (PHASE2 §D, slice O4): serves setup.html, setup.css and setup.js to the ingress proxy only.
 
 The page is plain HTML, CSS and vanilla JS with relative URLs only (ingress prefixes the path), so it must be served
-at the ingress root depth: "/" (what the ingress panel opens), "/setup", "/setup.css", "/setup.js". Loading it only
+at the ingress root depth: "/setup", "/setup.css", "/setup.js" ("/" is the app page, ui/app.py). Loading it only
 reads (GET /api/setup/status and GET /api/setup/preflight); every change is a button press.
 
 The page calls the O3 routes of onboard.Onboard, and two routes slice W adds:
@@ -38,7 +38,7 @@ class SetupPage:
 
     def __init__(self):
         html = _file("setup.html")
-        self.routes = {("GET", "/"): (html, "ingress"), ("GET", "/setup"): (html, "ingress"),
+        self.routes = {("GET", "/setup"): (html, "ingress"),
                        ("GET", "/setup.css"): (_file("setup.css"), "ingress"),
                        ("GET", "/setup.js"): (_file("setup.js"), "ingress")}
 

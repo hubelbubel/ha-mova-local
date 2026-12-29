@@ -54,12 +54,18 @@ def _default(f):
 
 
 FIELDS = dataclasses.fields(Config)
+# Set on the add-on's own robots page (robots.py): optional in the schema and without a default, so Home Assistant does
+# not show them; config.load takes their defaults
+ON_THE_PAGE = {"device_id", "device_uid", "device_model", "device_name", "mac", "device_ip", "extra_robots"}
 
 
 def test_options_match_config_py():
     options = _blocks()["options"]
-    assert set(options) == {f.name for f in FIELDS}
+    assert set(options) == {f.name for f in FIELDS} - ON_THE_PAGE
+    assert not any(f.metadata["required"] for f in FIELDS if f.name in ON_THE_PAGE)
     for f in FIELDS:
+        if f.name in ON_THE_PAGE:
+            continue
         assert options[f.name] == _default(f), f.name
         assert type(options[f.name]) is type(_default(f)), f.name
 
@@ -68,7 +74,7 @@ def test_schema_matches_config_py():
     schema = _blocks()["schema"]
     assert set(schema) == {f.name for f in FIELDS}
     for f in FIELDS:
-        assert schema[f.name] == _schema_type(f), f.name
+        assert schema[f.name] == ("str?" if f.name in ON_THE_PAGE else _schema_type(f)), f.name
 
 
 def test_optional_strings_are_never_url():
@@ -89,6 +95,7 @@ def test_addon_header():
     blocks = _blocks()
     pyproject = (Path(__file__).parent.parent / "pyproject.toml").read_text()
     assert blocks["slug"] == "mova_local" and f'version = "{blocks["version"]}"' in pyproject  # one version for both
+    assert blocks["hassio_role"] == "backup"  # migrate.py: makes and downloads one backup, nothing above that role
     assert blocks["boot"] == "manual" and blocks["startup"] == "application" and blocks["init"] is False
 
 

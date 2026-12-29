@@ -205,7 +205,8 @@ def test_web_module_cannot_publish_by_itself():
     src = inspect.getsource(web)
     assert "send_to_robot" not in src and "Broker" not in src and "INTERNAL" not in src and "RELAY" not in src
     assert inspect.signature(web.serve).parameters.keys() == {"host", "port", "state", "command", "camera", "extras",
-                                                                  "say", "saved_map_file", "ctx", "device_ip"}
+                                                                  "say", "saved_map_file", "ctx", "device_ip",
+                                                                 "robot", "more"}
     # provider routes get the opaque ctx; web.py itself never builds one (no robot.call, no origin here)
     assert "Context(" not in src and "robot.call(" not in src and ".call(" not in src
     # /debug/mapprobe gets a file path getter only and hands the path to the read-only probe
@@ -214,7 +215,8 @@ def test_web_module_cannot_publish_by_itself():
     # params for the robot
     assert src.count("camera.") == 1 and "camera.handle(req.method, path[len(LIVE):], req.gone)" in src
     # extras get only the name under /api/extras/ and the gated JSON object (EXTRAS §2.1)
-    assert src.count("extras.") == 1 and "extras.handle(path[len(EXTRAS):], body)" in src
+    # the first robot's, and the other robots' behind the same gate
+    assert src.count("extras.") == src.count("extras.handle(path[len(EXTRAS):], body)") == 2
     # say gets only the gated JSON object of /api/say, /api/assistant, /api/talk and /api/listen (EXTRAS §6.4, §6.5, §6.8)
     assert src.count("say.") == 4 and all(f"_gated(req, say.{name})" in src
                                           for name in ("handle", "assistant", "talk", "listen"))

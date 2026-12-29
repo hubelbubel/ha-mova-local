@@ -1,6 +1,6 @@
 # Kept flat (one "key: value" per line, values quoted) so tests/test_addon_packaging.py can read it without a YAML library.
-name: "MOVA Local"
-version: "0.3.20"
+name: "MOVA Local (Fork)"
+version: "0.4.0"
 slug: "mova_local"
 description: "Local stand-in for the MOVA cloud: robot MQTT broker, uploads, real-time video hub and a setup page"
 arch:
@@ -19,6 +19,8 @@ host_network: true
 homeassistant_api: true
 # PHASE2 D1: network info for advertise_host, and the restart after a setup step
 hassio_api: true
+# migrate.py: the robots page takes over the data of the add-on this one was forked from, out of a backup
+hassio_role: "backup"
 services:
   - "mqtt:want"
 # /tmp in memory: the hub's /talk writes a short-lived 0600 FLV there (H1)
@@ -30,21 +32,16 @@ map:
   - "share:ro"
   # photo_export writes the robot's photos under /media (Home Assistant's media folder or a network share there)
   - "media:rw"
+# The robots (device_* and extra_robots) are set on the add-on's own page; Home Assistant shows these options only
+# under "unused optional options". They count until the page has saved its list.
 options:
   advertise_host: ""
   bind_host: ""
   integration_host: ""
   tls_cert_file: ""
   tls_key_file: ""
-  device_id: ""
-  device_uid: ""
-  device_model: "mova.vacuum.r2582a"
   region: "eu"
   vendor: "mova"
-  device_name: "MOVA V50 Ultra"
-  mac: ""
-  device_ip: ""
-  extra_robots: ""
   broker_port: 19974
   api_port: 13267
   upload_http_port: 19980
@@ -93,10 +90,10 @@ schema:
   tls_key_file: "str?"
   device_id: "str?"
   device_uid: "str?"
-  device_model: "str"
+  device_model: "str?"
   region: "str"
   vendor: "list(mova|dreame)"
-  device_name: "str"
+  device_name: "str?"
   mac: "str?"
   device_ip: "str?"
   extra_robots: "str?"

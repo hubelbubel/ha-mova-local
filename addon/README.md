@@ -5,8 +5,8 @@ MOVA Local stands in for the MOVA cloud on your own network. It runs the MQTT br
 ## Install
 
 1. In Home Assistant, open Settings > Add-ons > Add-on store.
-2. Open the menu (three dots), choose Repositories, and add `https://github.com/JustAnotherPU/mova-local-ha`.
-3. Find MOVA Local in the store and install it. Home Assistant builds it on your machine, which takes a few minutes.
+2. Open the menu (three dots), choose Repositories, and add `https://github.com/hubelbubel/ha-mova-local`.
+3. Find MOVA Local (Fork) in the store and install it. Home Assistant builds it on your machine, which takes a few minutes.
 
 ## What you must bring
 
@@ -63,14 +63,14 @@ A Dreame r9419h was also seen asking `114.114.114.114` directly when the router 
 - `photo_export`: off by default. Saves each new obstacle and pet photo to `photo_export_dir` with a `.json` beside it, after each task once the robot is back on the dock, and publishes the "Last photo" image and the "Photo" event (`pet` or `obstacle`). With `obstacle_photos` off it exports only photos the add-on already has. See the repository README.
 - `photo_export_dir`: default `/media/mova/photos`. To use a NAS, add it in Home Assistant under Settings > System > Storage > Add network storage with usage "Media", then point this at `/media/<share name>/...`. The first folder under `/media` must already exist (a share's mount point is never created); with the default, create `/media/mova` once.
 - `album_export`: off by default; needs `photo_export` and `album_iv`. Copies the robot's own album (cruise and "take photo" pictures, pet GIFs) to `photo_export_dir/album/<date>/` with a `.json` beside each file, and fires the "Photo" event with type `album`. Checks every 15 minutes while the robot is finished on the dock; asks the robot for nothing more while the album is empty or unchanged. Never deletes anything on the robot. Waits until one obstacle photo fetched with a password (once per firmware) has come back encrypted; stops for good (`/data/album_halted`, removed by hand) if an upload ever comes back without that encryption. Built from firmware reading only, not tested on the robot yet. See the repository README.
-- `extra_robots`: empty by default. More robots on this one add-on, as a JSON list, for example `[{"device_name": "MOVA V50 Ultra up", "device_ip": "192.168.1.51"}]`. Each needs its own `device_name` and `device_ip`, and the first robot needs `device_ip` set too. See [docs/MULTI-ROBOT.md](../docs/MULTI-ROBOT.md).
+- `extra_robots`: only counts until the tab "Roboter" on the add-on's page has saved its list. More robots on this one add-on, as a JSON list, for example `[{"device_name": "MOVA V50 Ultra up", "device_ip": "192.168.1.51"}]`. Each needs its own `device_name` and `device_ip`, and the first robot needs `device_ip` set too. See [docs/MULTI-ROBOT.md](../docs/MULTI-ROBOT.md).
 - `album_iv`: empty by default. The album IV, a constant of the robot's firmware, as 32 hex characters. This repository does not include it and does not say how to get it. While it is empty, the album export does nothing.
 
 Leave the port options at their defaults.
 
 ## The add-on's pages
 
-Open Web UI on the add-on shows the setup page. It checks the certificate, ports, DNS names, the MQTT broker, the robot and real-time video, and says what to fix. From there, the map page shows the live map and the saved maps, and handles room names, no-go zones, cleaning order, undo, map backups and (with `map_destructive` on) the edits that replace a map. With `camera_pin_change` on, the setup page also changes the camera PIN.
+Open Web UI on the add-on shows the map, the rooms and the robots (tab "Roboter": add, change or remove a robot). Its menu leads to the setup page and to the older map page. The setup page checks the certificate, ports, DNS names, the MQTT broker, the robot and real-time video, and says what to fix. The older map page shows the live map and the saved maps, and handles room names, no-go zones, cleaning order, undo, map backups and (with `map_destructive` on) the edits that replace a map. With `camera_pin_change` on, the setup page also changes the camera PIN.
 
 Version 0.3.0 added the other map edits (thresholds, curtains, low-lying areas, carpets, furniture, room type, floor material, the multi-floor setting), per-room settings, shortcuts, cruise schedules and extra Do Not Disturb periods; see `docs/EXTRAS.md` and `docs/PHASE2.md` §A. What was tested on a real robot, and what was not, is listed in the repository README.
 

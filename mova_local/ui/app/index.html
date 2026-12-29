@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>MOVA Local</title>
+<link rel="stylesheet" href="app/app.css">
+<script src="app/main.js" type="module"></script>
+</head>
+<body>
+<header class="bar">
+  <div id="robot-pick" class="pick" role="group" aria-label="Roboter"></div>
+  <button type="button" id="btn-menu" class="round" aria-label="Karten und mehr"></button>
+</header>
+
+<main id="map-view" class="map-view">
+  <svg id="stage" class="stage" role="img" aria-label="Karte der Wohnung">
+    <g id="world">
+      <g id="g-rooms"></g>
+      <g id="g-path"></g>
+      <g id="g-items"></g>
+    </g>
+    <g id="g-over"></g>
+  </svg>
+  <div id="empty" class="empty" hidden></div>
+  <div class="tools">
+    <button type="button" id="btn-in" class="round" aria-label="Vergrößern"></button>
+    <button type="button" id="btn-out" class="round" aria-label="Verkleinern"></button>
+    <button type="button" id="btn-fit" class="round" aria-label="Ganze Karte zeigen"></button>
+  </div>
+  <section id="panel" class="panel" aria-label="Werkzeuge"></section>
+</main>
+
+<main id="robots-view" class="page" hidden></main>
+
+<nav class="nav" aria-label="Bereiche">
+  <button type="button" id="tab-view" data-tab="view"></button>
+  <button type="button" id="tab-edit" data-tab="edit"></button>
+  <button type="button" id="tab-rooms" data-tab="rooms"></button>
+  <button type="button" id="tab-robots" data-tab="robots"></button>
+</nav>
+
+<p id="toast" class="toast" role="status" aria-live="polite" hidden></p>
+<dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+  <div class="sheet-head"><h2 id="sheet-title"></h2><button type="button" id="sheet-close" class="round" aria-label="Schließen"></button></div>
+  <div id="sheet-body" class="sheet-body"></div>
+</dialog>
+</body>
+</html>

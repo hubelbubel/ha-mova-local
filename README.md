@@ -7,7 +7,7 @@
 **Your MOVA robot vacuum in Home Assistant, fully local.**<br>
 No MOVA cloud, no internet connection needed, zero vendor servers at runtime. Stock firmware, no root.
 
-[![Add-on version](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FJustAnotherPU%2Fmova-local-ha%2Fmain%2Faddon%2Fconfig.yaml&query=%24.version&label=add-on&color=41BDF5)](CHANGELOG.md)
+[![Add-on version](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fhubelbubel%2Fha-mova-local%2Fmain%2Faddon%2Fconfig.yaml&query=%24.version&label=add-on&color=41BDF5)](CHANGELOG.md)
 [![Home Assistant add-on](https://img.shields.io/badge/Home%20Assistant-add--on-41BDF5?logo=homeassistant&logoColor=white)](#install)
 [![Python 3.12, standard library only](https://img.shields.io/badge/python-3.12%2B%20%C2%B7%20stdlib%20only-3776AB?logo=python&logoColor=white)](#development)
 [![MIT licence](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -17,6 +17,9 @@ No MOVA cloud, no internet connection needed, zero vendor servers at runtime. St
 </div>
 
 ---
+
+> [!NOTE]
+> This is a fork of [JustAnotherPU/mova-local-ha](https://github.com/JustAnotherPU/mova-local-ha), which did all the groundwork. It adds a new map editor for a phone (in German), a simple page for several robots, every map route for every robot, and the robot's path. What changed: [CHANGELOG.md](CHANGELOG.md). Umzug vom Original: [docs/UMZUG.md](docs/UMZUG.md).
 
 MOVA robots need the vendor's cloud for almost everything, and Home Assistant normally reaches them through that same account. This add-on stands in for the cloud on your own network. The robot connects to it as if it were MOVA's server, and Home Assistant gets about 150 entities over MQTT discovery, map image included. You don't install a custom integration.
 
@@ -89,14 +92,14 @@ The full log of what was tried, how it was read back and what failed is in [docs
 
 ## Install
 
-[![Add the repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FJustAnotherPU%2Fmova-local-ha)
+[![Add the repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fhubelbubel%2Fha-mova-local)
 
 Or by hand:
 
 1. In Home Assistant, open Settings > Add-ons > Add-on store.
-2. Open the menu (three dots), choose Repositories, and add `https://github.com/JustAnotherPU/mova-local-ha`.
-3. Install MOVA Local. Home Assistant builds it on your machine, which takes a few minutes.
-4. Open the add-on's Web UI. The setup page checks each step and says what is missing.
+2. Open the menu (three dots), choose Repositories, and add `https://github.com/hubelbubel/ha-mova-local`.
+3. Install MOVA Local (Fork). Home Assistant builds it on your machine, which takes a few minutes.
+4. Open the add-on's Web UI. Its menu leads to the setup page, which checks each step and says what is missing.
 
 You need:
 
@@ -126,7 +129,7 @@ The debug endpoint has no password. It answers only through Home Assistant ingre
 
 ## Known limits
 
-- One firmware tested (V50 Ultra, 4.3.9). Several robots on one add-on: option `extra_robots`.
+- One firmware tested (V50 Ultra, 4.3.9). Several robots on one add-on: tab "Roboter" on its page.
 - No firmware updates while the robot is local.
 - No real-time video during Do Not Disturb. After an add-on restart, video takes two to six minutes to come back: the robot reconnects its Wi-Fi when the add-on goes away, and its video service registers again a minute or more later. Now and then a stream opens with no picture.
 - Undoing a room type does not last: the robot puts the old type back after the next clean. Restoring a map backup is the real undo.
@@ -189,6 +192,7 @@ No. The add-on publishes its own entities. Version 0.1 used [Tasshack dreame-vac
 | [docs/TESTED.md](docs/TESTED.md) | What was tested on the robot, what wasn't, known limits |
 | [docs/PHOTOS.md](docs/PHOTOS.md) | Photo and album export, NAS setup |
 | [docs/MULTI-ROBOT.md](docs/MULTI-ROBOT.md) | Several robots on one add-on |
+| [docs/UMZUG.md](docs/UMZUG.md) | Moving here from the original add-on (German) |
 | [docs/VIDEO.md](docs/VIDEO.md) | Clips, real-time video and the hub |
 | [docs/ENTITIES.md](docs/ENTITIES.md) | The Home Assistant entities |
 | [docs/EXTRAS.md](docs/EXTRAS.md) | Schedules, voice packs, speech and other extras |

@@ -485,7 +485,7 @@ def test_provider_shape():
     assert p.configs(None) == () and p.states(None) == {}
     assert {k: cls for k, (_, cls) in p.routes.items()} == {
         ("GET", "/map"): "ingress", ("GET", "/map.css"): "ingress", ("GET", "/map.js"): "ingress",
-        ("GET", "/api/map"): "ha", ("GET", "/api/map/image"): "ha"}
+        ("GET", "/api/map"): "ha", ("GET", "/api/map/image"): "ha", ("GET", "/api/map/grid"): "ha"}
 
 
 def test_api_map_without_a_saved_map(tmp_path):
@@ -515,6 +515,10 @@ def test_api_map_geometry_of_the_selected_saved_map(tmp_path):
     assert body["walls"] == [[0, 0, 100, 0]] and body["no_go"] == [[1, 2, 3, 4]] and body["no_mop"] == []
     assert body["robot"] == {"x": 111, "y": 222, "a": 90} and body["charger"] == {"x": 40, "y": 60, "a": 180}
     assert body["live_frame_id"] == 5
+    status, grid, _ = asyncio.run(p.routes[("GET", "/api/map/grid")][0](ctx(), SimpleNamespace(query={}), None))
+    assert status == 200 and grid == {"map_id": 7, "version": body["version"], "width": 3, "height": 1,
+                                      "cells": [1, 1, 2, 1, 3, 1]}
+    assert room1["color"] == 0 and body["version"]
     assert body["room_types"]["4"] == "Kitchen" and "0" not in body["room_types"]
     json.dumps(body)  # plain JSON
 

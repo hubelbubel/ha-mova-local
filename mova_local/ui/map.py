@@ -18,7 +18,7 @@ GET /api/map (peer "ha"), the selected saved map of upload /9, the map MapEdit e
      "map_id", "name", "rotation",                       # name: saved name, else "Map <id>" (F5's confirm rule)
      "left", "top", "grid", "width", "height", "scale",  # image pixel = ((x - left) / grid * scale,
                                                          #                (top + height * grid - y) / grid * scale)
-     "rooms": [{"id", "name", "type", "hidden", "x0", "y0", "x1", "y1", "x", "y"}],  # mapdata names, mapimg boxes
+     "rooms": [{"id", "name", "type", "hidden", "color", "x0", "y0", "x1", "y1", "x", "y"}],  # mapdata names, mapimg boxes
                                                          # (a room without pixels has no box: null coordinates)
      "room_types": {str type: name}, "walls" | "no_go" | "no_mop": [[x0, y0, x1, y1], ...],
      "charger": {"x", "y", "a"} | None, "robot": {"x", "y", "a"} | None, "live_frame_id": int | None,
@@ -34,11 +34,16 @@ GET /api/map (peer "ha"), the selected saved map of upload /9, the map MapEdit e
      "floor_plan": {"rooms": [{"id", "walls": [Segment]}], "doors": [Segment]} | None}  # mapdata's model key
                                          # (walls_info); None hides the walls-and-doors section
     With "map" false only "reason", "destructive_enabled" and "maps" are filled.
+"version" (str | None) changes with every upload /9: the app page waits for it after an edit.
+GET /api/map/grid (peer "ha"): the cells of the same map for a page that draws the rooms itself: {"map_id", "version",
+    "width", "height", "cells": [value, count, value, count, ...]} run lengths, row 0 = lowest y; value 0 outside,
+    1..63 room (its border included), 254 floor without a room, 255 wall. 404 without a selected map.
 GET /api/map/image (peer "ha"): the PNG of the same mapimg.build, so the numbers above match its pixels.
 
 Wiring (slice W, __main__.py), one line in the provider list (edit = the mapedit.MapEdit instance):
     providers = [..., ui.map.MapPage(forward.saved_map_file, lambda: forward.live, lambda: edit.destructive_enabled)]
 """
+import itertools
 from pathlib import Path
 
 from .. import entities, mapdata, mapimg
@@ -112,6 +117,7 @@ class MapPage:
                        ("GET", "/map.css"): (_file("map.css"), "ingress"),
                        ("GET", "/map.js"): (_file("map.js"), "ingress"),
                        ("GET", "/api/map"): (self._map, "ha"),
+                       ("GET", "/api/map/grid"): (self._grid, "ha"),
                        ("GET", "/api/map/image"): (self._image, "ha")}
 
     def configs(self, ctx):
@@ -136,9 +142,21 @@ class MapPage:
             return None, None, None, None
         return self._cache[1]
 
+    def _version(self):
+        return None if self._cache is None else "-".join(map(str, self._cache[0]))
+
+    async def _grid(self, ctx, req, body):
+        entry, built = self._selected()[1:3]
+        if built is None:
+            return 404, {"ok": False, "error": "no selected saved map"}, {}
+        cells = [n for value, run in itertools.groupby(built.room) for n in (value, sum(1 for _ in run))]
+        return 200, {"map_id": entry["map_id"], "version": self._version(), "width": built.width,
+                     "height": built.height, "cells": cells}, {}
+
     async def _map(self, ctx, req, body):
         saved, entry, built, model = self._selected()
         out = {"map": False, "reason": None, "destructive_enabled": bool(self._destructive()),
+               "version": self._version() if saved is not None else None,
                "maps": [{"map_id": m["map_id"], "name": m["name"] or f"Map {m['map_id']}", "selected": m["selected"]}
                         for m in (saved or {}).get("maps", ()) if m["map_id"] is not None]}
         if built is None:
@@ -151,6 +169,7 @@ class MapPage:
         for rid, r in model["rooms"].items():
             b = boxes.get(rid, {})
             rooms.append({"id": r["id"], "name": r["name"], "type": r["type"], "hidden": r["hidden"],
+                          "color": b.get("color_index"),
                           **{k: b.get(k) for k in ("x0", "y0", "x1", "y1", "x", "y")}})
         out.update(map=True, map_id=entry["map_id"], name=entry["name"] or f"Map {entry['map_id']}",
                    rotation=entry["rotation"], left=built.left, top=built.top, grid=built.grid, width=built.width,

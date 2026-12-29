@@ -147,7 +147,7 @@ Push, robot to cloud, on `/status/...` [observed]:
    - The live frame files `/0` and `/1` (§7) are served with the same rewrite (HA-INTEGRATION.md §3.10) [observed].
    - Saved map id = bytes 0-1 of the first decodable `mapstr[].map` blob in upload file `/9` (§7). If there is no saved map yet, forward unchanged. Re-read lazily until found [observed].
    - No `9.frame` file is needed [observed].
-4. Path collection (optional, feeds the synthetic I-frame in HA-INTEGRATION.md §5): from each live frame, read the JSON tail (after the pixel block) and its `tr` string. Append it to a persisted path string unless the string already ends with it. Keep the last 30,000 characters. Clear it when a new clean starts (siid 2 aiid 1) [observed].
+4. Path collection (optional, feeds the synthetic I-frame in HA-INTEGRATION.md §5): from each live frame, read the JSON tail (after the pixel block) and its `tr` string. Append it to a persisted path string unless the string already ends with it. Keep the last 200,000 characters (`GET /api/map/path`; the synthetic I-frame gets the last 30,000). Clear it when 4.7 goes from no task (0, 11) to an open one, whoever starts it, and when a full frame brings its own `tr`.
 
 ## 5. Robot queries (`/query/...`) and replies
 

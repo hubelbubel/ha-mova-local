@@ -11,12 +11,14 @@ import json
 import logging
 import time
 
-from . import frames
+from . import frames, path as path_mod
 
 log = logging.getLogger(__name__)
 
 PATH_FILE = "map_path.txt"  # RULES §2
-PATH_MAX = 30000  # PROTOCOL §4.5 step 4: keep the last 30,000 characters
+PATH_MAX = 200_000  # characters kept: a long clean of a whole floor stays complete (/api/map/path)
+SYNTHETIC_PATH_MAX = 30000  # PROTOCOL §4.5 step 4: what the synthetic I-frame carries
+TASK_STATUS = (4, 7)  # 0 or 11 = no task (entities.task_open): a task that opens starts a new path
 
 # inferred (stub): saved-map pixel -> frame-map pixel. The spec gives only "the low 6 bits are the room id"
 # for saved maps [unverified] (PROTOCOL §7) and p >> 2 = room 1..60, 61 unknown, 62 floor, 63 wall for frame
@@ -31,6 +33,7 @@ class Forward:
         self.broker, self.store, self.uid, self.model, self.region = broker, store, uid, model, region
         self._ids = itertools.count(1)  # inferred: ids of synthetic pushes; the integration does not match them
         self._saved = (None, None)  # (stat key of upload /9, saved map Frame or None)
+        self._task = None  # last 4.7 seen: a task is open (True), none is (False), not seen since start (None)
         self.live = None  # latest decodable live frame (header source for the synthetic I-frame)
         self._tails = set()  # (frame type, tail key names) already logged (#12)
         file = store.root / PATH_FILE
@@ -61,6 +64,7 @@ class Forward:
         if data is None or data.get("method") != "properties_changed" or not isinstance(params, list):
             return payload
         changed = False
+        self._task_state(params)  # before the frames of the same push: they belong to the new task
         for it in params:
             if not (isinstance(it, dict) and it.get("siid") == 6 and it.get("piid") == 1
                     and isinstance(it.get("value"), str)):
@@ -147,8 +151,21 @@ class Forward:
             self._tails.add(sig)
             log.info("live frame type %s, tail keys %r", sig[0], ",".join(sig[1])[:600])
         tr = _tail(frame).get("tr")  # inferred: padding around the JSON tail is tolerated
-        if isinstance(tr, str) and tr and not self.path.endswith(tr):
-            self._set_path((self.path + tr)[-PATH_MAX:])
+        if isinstance(tr, str) and tr:
+            new = path_mod.cut(path_mod.join(self.path, tr, frame.frame_type == ord("I")), PATH_MAX)
+            if new != self.path:
+                self._set_path(new)
+
+    def _task_state(self, items):
+        """A task that opens starts a new path, whoever started it (this add-on, a schedule on the robot, its buttons).
+        A pause for charging keeps 4.7 open, so the path goes on after it."""
+        value = next((it.get("value") for it in reversed(items) if isinstance(it, dict)
+                      and (it.get("siid"), it.get("piid")) == TASK_STATUS and it.get("code", 0) == 0), None)
+        if type(value) is not int:
+            return
+        was, self._task = self._task, value not in (0, 11)
+        if self._task and was is False:
+            self.clear_path()
 
     def synthetic_iframe(self, now=None):
         """A saved-map I-frame the integration accepts as the current map (HA-INTEGRATION §5.2), or None.
@@ -161,7 +178,7 @@ class Forward:
             return None
         live = self.live
         tail = _tail(saved)
-        tail.update({"ris": 2, "fsm": 1, "rpur": 1, "tr": self.path})
+        tail.update({"ris": 2, "fsm": 1, "rpur": 1, "tr": path_mod.cut(self.path, SYNTHETIC_PATH_MAX)})
         stamp = _tail(live).get("timestamp_ms") if live else None
         # inferred: with no live frame since start (the usual docked case) the header keeps the saved map's
         # own frame id and pose, and timestamp_ms is now; the spec names no source for that case.
@@ -174,19 +191,23 @@ class Forward:
         return frames.encode(frame)
 
     def clear_path(self):
-        """A new clean starts (action 2/1)."""
+        """A new clean starts (action 2/1 through the integration, or a task seen opening)."""
         self._set_path("")
 
     def _set_path(self, path):
-        self.path = path
-        # shortcut: one atomic write per live frame; batch it if frame rates ever make the disk busy
+        old, self.path = self.path, path
         try:
-            self.store.write_atomic(PATH_FILE, path.encode())
+            if old and path.startswith(old):  # the usual case, a live frame every few seconds: add its piece only
+                with open(self.store.root / PATH_FILE, "a") as f:
+                    f.write(path[len(old):])
+            else:
+                self.store.write_atomic(PATH_FILE, path.encode())
         except OSError as e:  # never let a disk error stop the push itself
             log.warning("map path not saved: %s", type(e).__name__)
 
     def push_properties(self, items):
         """PROTOCOL §4.4 step 6: valid get_properties values (code 0, siid not 6) as one properties_changed push."""
+        self._task_state(items)
         did = self.broker.did
         params = [{"did": did, "siid": it["siid"], "piid": it["piid"], "value": it["value"]}
                   for it in items if isinstance(it, dict) and it.get("code") == 0 and "value" in it

@@ -9,10 +9,15 @@ origin, so every call passes the one guard (R1-R4, R12). This module has no way 
 PHASE2 C3: default deny. Every route has one peer class (`ha`, `ingress` or `robot`, see peer_allowed); a peer in
 no class gets 403 on every path, and a peer outside a route's class gets 403 before its body is read. Provider
 routes (provider.py) are served with the opaque ctx they were registered with.
+
+Several robots (docs/MULTI-ROBOT.md): `?robot=<entity prefix>` on any request picks the robot it is for; without it the
+first robot answers, as before. An unknown robot, or a route only the first robot has, answers 404: a request for one
+robot never reaches another.
 """
 import asyncio
 import json
 import re
+import urllib.parse
 
 from . import httpd, mapprobe
 from .broker import RobotOffline, _peer_ip
@@ -250,13 +255,44 @@ async def run_mapprobe(req, saved_map_file):
     return 200, await asyncio.to_thread(mapprobe.probe, file), {}
 
 
+def robot_arg(target):
+    """The robot= value of a request target, None without one, "" when it is given twice (matches no robot)."""
+    values = urllib.parse.parse_qs(target.partition("?")[2], keep_blank_values=True).get("robot")
+    return None if values is None else values[0] if len(values) == 1 else ""
+
+
 async def serve(host, port, state, command=None, camera=None, extras=None, say=None, saved_map_file=None, ctx=None,
-                device_ip=""):
+                device_ip="", robot="", more=None):
     """Start the web listener. state() returns the snapshot; command(method, params) is the guarded robot call;
     camera answers /api/live/<name>; extras answers /api/extras/<name>, and say /api/say and /api/assistant, with the
     gated JSON object; saved_map_file returns the stored upload /9 for /debug/mapprobe. ctx: the provider Context,
-    whose providers' routes are served (provider.py); device_ip: the peer of class `robot`."""
-    routes = _provider_routes(ctx)
+    whose providers' routes are served (provider.py); device_ip: the peer of class `robot`. robot: the first robot's name in robot=; more: {name: parts} of the
+    other robots, each with ctx, state, extras and saved_map_file (the camera, speech and debug commands stay with the
+    first robot)."""
+    first_routes = _provider_routes(ctx)
+    more_routes = {name: _provider_routes(x.ctx) for name, x in (more or {}).items()}
+
+    async def provider_route(req, methods, ctx, device_ip):
+        if req.method not in methods:
+            allowed = any(peer_allowed(req.peer, c, device_ip) for _, c in methods.values())
+            return (405, {"error": "method not allowed"}, {"Allow": ", ".join(methods)}) if allowed \
+                else _refused("/".join(sorted({c for _, c in methods.values()})))
+        route_handler, cls = methods[req.method]
+        return await _run_route(req, ctx, route_handler) if peer_allowed(req.peer, cls, device_ip) else _refused(cls)
+
+    async def other_robot(req, path, x, routes):
+        if path in routes:
+            return await provider_route(req, routes[path], x.ctx, "")
+        cls = _built_in_class(path)
+        if cls is not None and not peer_allowed(req.peer, cls):
+            return _refused(cls)
+        if path.startswith(EXTRAS):
+            return await _gated(req, lambda body: x.extras.handle(path[len(EXTRAS):], body))
+        if path == "/debug/mapprobe":
+            return await run_mapprobe(req, x.saved_map_file)
+        if path == "/api/state":
+            return route(req.method, req.target, x.state)
+        return 404, {"ok": False, "error": "only the first robot has this"}, {}
 
     async def handler(req):
         path = _path(req.target)
@@ -264,15 +300,13 @@ async def serve(host, port, state, command=None, camera=None, extras=None, say=N
             return 403, {"ok": False, "error": "open this page as 127.0.0.1 or localhost on this machine"}, {}
         if not any(peer_allowed(req.peer, c, device_ip) for c in PEER_CLASSES):
             return 403, {"ok": False, "error": "not allowed from this address"}, {}  # default deny
-        if path in routes:
-            methods = routes[path]
-            if req.method not in methods:
-                allowed = any(peer_allowed(req.peer, c, device_ip) for _, c in methods.values())
-                return (405, {"error": "method not allowed"}, {"Allow": ", ".join(methods)}) if allowed \
-                    else _refused("/".join(sorted({c for _, c in methods.values()})))
-            route_handler, cls = methods[req.method]
-            return await _run_route(req, ctx, route_handler) if peer_allowed(req.peer, cls, device_ip) \
-                else _refused(cls)
+        name = robot_arg(req.target)
+        if name is not None and name != robot:
+            if name not in more_routes:
+                return 404, {"ok": False, "error": "no robot of this name"}, {}
+            return await other_robot(req, path, more[name], more_routes[name])
+        if path in first_routes:
+            return await provider_route(req, first_routes[path], ctx, device_ip)
         cls = _built_in_class(path)
         if cls is not None and not peer_allowed(req.peer, cls, device_ip):
             return _refused(cls)

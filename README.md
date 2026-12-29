@@ -2,7 +2,7 @@
 
 <img src="docs/media/dashboard.gif" alt="A MOVA V50 Ultra dashboard in Home Assistant: the station on the left, the floor plan on the right" width="820">
 
-# MOVA Local for Home Assistant
+# MOVA Hub for Home Assistant
 
 **Your MOVA robot vacuum in Home Assistant, fully local.**<br>
 No MOVA cloud, no internet connection needed, zero vendor servers at runtime. Stock firmware, no root.
@@ -19,7 +19,7 @@ No MOVA cloud, no internet connection needed, zero vendor servers at runtime. St
 ---
 
 > [!NOTE]
-> This is a fork of [JustAnotherPU/mova-local-ha](https://github.com/JustAnotherPU/mova-local-ha), which did all the groundwork. It adds a new map editor for a phone (in German), a simple page for several robots, every map route for every robot, and the robot's path. What changed: [CHANGELOG.md](CHANGELOG.md). Umzug vom Original: [docs/UMZUG.md](docs/UMZUG.md).
+> MOVA Hub (until 0.4.1 "MOVA Local (Fork)") is a fork of [JustAnotherPU/mova-local-ha](https://github.com/JustAnotherPU/mova-local-ha), which did all the groundwork. It adds a new map editor for a phone (in German), a simple page for several robots, every map route for every robot, and the robot's path. What changed: [CHANGELOG.md](CHANGELOG.md). Umzug vom Original: [docs/UMZUG.md](docs/UMZUG.md).
 
 MOVA robots need the vendor's cloud for almost everything, and Home Assistant normally reaches them through that same account. This add-on stands in for the cloud on your own network. The robot connects to it as if it were MOVA's server, and Home Assistant gets about 150 entities over MQTT discovery, map image included. You don't install a custom integration.
 
@@ -59,7 +59,7 @@ The clips show my own dashboard card in a browser demo with simulated states and
 
 ```mermaid
 flowchart LR
-    R["MOVA robot<br>stock firmware"] -- "MQTT over TLS<br>map and photo uploads<br>video" --> A["MOVA Local add-on"]
+    R["MOVA robot<br>stock firmware"] -- "MQTT over TLS<br>map and photo uploads<br>video" --> A["MOVA Hub add-on"]
     A -- "MQTT discovery" --> HA["Home Assistant"]
     HA -- "commands" --> A
     R -. "never contacted" .-> C["MOVA cloud"]
@@ -98,7 +98,7 @@ Or by hand:
 
 1. In Home Assistant, open Settings > Add-ons > Add-on store.
 2. Open the menu (three dots), choose Repositories, and add `https://github.com/hubelbubel/ha-mova-local`.
-3. Install MOVA Local (Fork). Home Assistant builds it on your machine, which takes a few minutes.
+3. Install MOVA Hub. Home Assistant builds it on your machine, which takes a few minutes.
 4. Open the add-on's Web UI. Its menu leads to the setup page, which checks each step and says what is missing.
 
 You need:
@@ -147,7 +147,7 @@ This project doesn't provide one or explain how to get one. The setup page tells
 <details>
 <summary><b>Why not Valetudo?</b></summary>
 
-Valetudo supports this model and is a good project. It means opening the robot and flashing it, which can't be undone. MOVA Local keeps the stock firmware, and you can go back to the vendor cloud by turning the DNS overrides off.
+Valetudo supports this model and is a good project. It means opening the robot and flashing it, which can't be undone. MOVA Hub keeps the stock firmware, and you can go back to the vendor cloud by turning the DNS overrides off.
 </details>
 
 <details>

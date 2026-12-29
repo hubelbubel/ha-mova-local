@@ -35,8 +35,8 @@ The browser console shows `MOVA-DOCK-CARD 0.2.0` when it loaded.
 - It draws the floors (wood or tile), doors and furniture in your exported plan. Furniture with a type the card doesn't know is a plain box.
 - When a quarter turn makes the plan larger, as with a wide home on a phone, the card turns it. Room names stay upright.
 - The export has no rugs. To show them, add `"rugs"` to the plan: a list of outlines, each a list of `[x, y]` points in map mm.
-- You edit the map in MOVA Local. Set `map_editor` to open it from the card. For the add-on installed from this repository that is `/app/8b8803c5_mova_local`, or `/hassio/ingress/8b8803c5_mova_local` on older Home Assistant versions. If yours differs, copy the path from the address bar with the add-on's page open. With plain Docker the page only answers on the server itself, so use `http://127.0.0.1:8099` and open it through the SSH tunnel in [docs/DOCKER.md](../../docs/DOCKER.md).
-- The map on the card is a copy. After you edit it in MOVA Local, export the plan again.
+- You edit the map in MOVA Hub. Set `map_editor` to open it from the card. For the add-on installed from this repository that is `/app/8b8803c5_mova_local`, or `/hassio/ingress/8b8803c5_mova_local` on older Home Assistant versions. If yours differs, copy the path from the address bar with the add-on's page open. With plain Docker the page only answers on the server itself, so use `http://127.0.0.1:8099` and open it through the SSH tunnel in [docs/DOCKER.md](../../docs/DOCKER.md).
+- The map on the card is a copy. After you edit it in MOVA Hub, export the plan again.
 
 ## The dock drawing
 

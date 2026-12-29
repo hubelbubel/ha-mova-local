@@ -2,6 +2,10 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history.
 
+## 0.4.2
+
+- **New name: MOVA Hub.** The add-on was called "MOVA Local (Fork)" and was easy to mix up with the original MOVA Local. Only the name shown changes: slug, repository address, entities, settings and data stay as they are, so this is an ordinary update.
+
 ## 0.4.1
 
 - **Do not disturb and off-peak charging:** start and end set within two seconds both reach the robot. The second one used to get lost without a message.

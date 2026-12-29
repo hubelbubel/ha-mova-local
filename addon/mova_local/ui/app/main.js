@@ -21,7 +21,7 @@ function show(name) {
 function pick() {
   const box = $("robot-pick");
   if (S.robots.length < 2) {
-    box.replaceChildren(el("h1", null, S.robots.length ? S.robots[0].name : "MOVA Local"));
+    box.replaceChildren(el("h1", null, S.robots.length ? S.robots[0].name : "MOVA Hub"));
     return;
   }
   box.replaceChildren(...S.robots.map((r, n) => {

@@ -1,12 +1,12 @@
-# MOVA Local (Home Assistant add-on)
+# MOVA Hub (Home Assistant add-on)
 
-MOVA Local stands in for the MOVA cloud on your own network. It runs the MQTT broker your robot connects to, the plain HTTP server that takes the robot's map and photo uploads, and (optional) the hub for real-time video. Home Assistant entities come over MQTT discovery. The HTTPS API for the Tasshack integration is off unless you turn `integration_api` on.
+MOVA Hub stands in for the MOVA cloud on your own network. It runs the MQTT broker your robot connects to, the plain HTTP server that takes the robot's map and photo uploads, and (optional) the hub for real-time video. Home Assistant entities come over MQTT discovery. The HTTPS API for the Tasshack integration is off unless you turn `integration_api` on.
 
 ## Install
 
 1. In Home Assistant, open Settings > Add-ons > Add-on store.
 2. Open the menu (three dots), choose Repositories, and add `https://github.com/hubelbubel/ha-mova-local`.
-3. Find MOVA Local (Fork) in the store and install it. Home Assistant builds it on your machine, which takes a few minutes.
+3. Find MOVA Hub in the store and install it. Home Assistant builds it on your machine, which takes a few minutes.
 
 ## What you must bring
 

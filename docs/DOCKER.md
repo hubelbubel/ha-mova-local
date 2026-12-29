@@ -1,6 +1,6 @@
 # Running without the Supervisor (plain Docker)
 
-The add-on is the main way to run MOVA Local. If your Home Assistant has no Supervisor (Home Assistant Container or Core), or you want the server on another Linux machine, run the same code as a plain Docker container. The image is built from the [`Dockerfile`](../Dockerfile) at the root of this repository. There is no prebuilt image: you build it from the code you checked out, so you run what you read.
+The add-on is the main way to run MOVA Hub. If your Home Assistant has no Supervisor (Home Assistant Container or Core), or you want the server on another Linux machine, run the same code as a plain Docker container. The image is built from the [`Dockerfile`](../Dockerfile) at the root of this repository. There is no prebuilt image: you build it from the code you checked out, so you run what you read.
 
 ## What changes without the Supervisor
 

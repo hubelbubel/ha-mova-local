@@ -1,4 +1,4 @@
-// mova-dock-card: one screen for a robot run by the MOVA Local add-on, built around a drawing of the dock.
+// mova-dock-card: one screen for a robot run by the MOVA Hub add-on, built around a drawing of the dock.
 // No build step. The font file sits next to this one. Config keys: README.md in this folder.
 const VERSION = "0.2.0";
 const FONT = new URL("./AtkinsonHyperlegibleNext.woff2", import.meta.url).href;
@@ -567,7 +567,7 @@ class MovaDockCard extends HTMLElement {
     return ["More", list.map((s) => `<button class="row" data-a="run" data-v="${+s.id}"${off}><span>${esc(s.name || `Shortcut ${s.id}`)}</span></button>`).join("")
       + `<button class="row" data-a="area"${busy || !this._rooms.length ? " disabled" : off}><span>Clean an area</span></button><button class="row" data-a="find"${off}><span>${this._found ? `Listen for ${name}` : `Find ${name}`}</span></button>`
       + go("drive", `Drive ${name}`) + go("sound", "Sound and quiet hours") + go("care", "Parts and upkeep")
-      + (/^(https?:\/\/|\/(?!\/))/.test(this._cfg.map_editor) ? `<button class="row" data-a="edit"><span>Edit map<small>Opens MOVA Local</small></span>${CHEV}</button>` : "")];
+      + (/^(https?:\/\/|\/(?!\/))/.test(this._cfg.map_editor) ? `<button class="row" data-a="edit"><span>Edit map<small>Opens MOVA Hub</small></span>${CHEV}</button>` : "")];
   }
   _s_care() { return ["Parts and upkeep", this._soonest().map((c) => this._careRow(c)).join("")]; }
   _s_sound() {

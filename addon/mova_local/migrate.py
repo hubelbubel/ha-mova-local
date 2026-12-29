@@ -157,7 +157,7 @@ class Migrate:
             new_options, robot_list = split_options(options)
             self.step = "backup"
             made = self._request("POST", "/backups/new/partial",
-                                 {"name": "MOVA Local: Umzug", "addons": [slug], "compressed": True}, BACKUP_TIMEOUT)
+                                 {"name": "MOVA Hub: Umzug", "addons": [slug], "compressed": True}, BACKUP_TIMEOUT)
             backup = made.get("slug")
             if not isinstance(backup, str) or not backup.isalnum():
                 raise Failed("the backup was not made")

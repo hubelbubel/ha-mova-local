@@ -1,4 +1,4 @@
-# MOVA Local on plain Docker (docs/DOCKER.md). Run from this folder: docker compose up -d --build
+# MOVA Hub on plain Docker (docs/DOCKER.md). Run from this folder: docker compose up -d --build
 services:
   mova-local:
     build:

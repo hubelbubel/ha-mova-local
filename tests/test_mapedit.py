@@ -286,11 +286,12 @@ def test_send_commands_selected_map_and_map_rotation(tmp_path):
     assert len(e.ctx.robot_calls()) == 2
 
 
-def test_class_r_routes_are_ha_and_class_x_routes_ingress(tmp_path):
+def test_class_r_routes_are_ha_and_class_x_routes_ingress_but_three(tmp_path):
     e = Env(tmp_path)
     for (method, path), (_, peer) in e.p.routes.items():
         assert path.startswith(("/api/mapedit/", "/api/mapvault"))
-        assert peer == ("ingress" if path.startswith("/api/mapedit/x/") else "ha"), path
+        cockpit = path.endswith(("/x/merge", "/x/split", "/x/restore"))  # behind map_destructive and the typed name
+        assert peer == ("ingress" if path.startswith("/api/mapedit/x/") and not cockpit else "ha"), path
     assert not any("x/" in n or "merge" in n or "delete" in n for n in e.p.send_commands)
     assert e.p.commands == {} and e.p.poll == ()
     assert len(web._provider_routes(SimpleNamespace(providers=[e.p]))) == len(e.p.routes)  # no clash, all valid

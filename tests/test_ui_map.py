@@ -218,8 +218,7 @@ def test_page_uses_the_phase3_routes(tmp_path):
 def test_every_ingress_write_is_a_class_x_route_with_its_own_guard(tmp_path):
     classes = route_classes(tmp_path)
     ingress = {p for (m, p) in set(calls()) if classes.get((m, p)) == "ingress"}
-    assert ingress == {X_PREFIX + n for n in ("merge", "split", "delete", "temp", "restore", "mapping",
-                                             "multi_floor")} | {"/api/shortcuts/delete"}
+    assert ingress == {X_PREFIX + n for n in ("delete", "temp", "mapping", "multi_floor")} | {"/api/shortcuts/delete"}
 
 
 def test_order_clear_is_never_referenced():

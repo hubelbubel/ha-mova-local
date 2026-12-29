@@ -391,7 +391,7 @@ class MapRequest:
 
     def __init__(self, owner):
         self.owner = owner
-        self.routes = {("POST", "/api/map/request"): (self._map_request, "ingress")}
+        self.routes = {("POST", "/api/map/request"): (self._map_request, "ha")}
 
     def configs(self, ctx):
         return ()

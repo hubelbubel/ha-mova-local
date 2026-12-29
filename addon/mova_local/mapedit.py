@@ -71,7 +71,9 @@ Vault routes (peer class "ha", class H [inferred]):
     POST /api/mapvault/backup       {"map_id"}: 6/3 + wait (mapvault.Vault.backup); selected map only
     GET  /api/mapvault              {"entries": Vault.entries()}
 
-Class X routes (peer class "ingress"; every body carries "confirm", the name the user typed):
+Class X routes (every body carries "confirm", the name the user typed). merge, split and restore are peer class "ha":
+the MOVA Cockpit in Home Assistant offers them to administrators. They stay behind map_destructive, the typed name and
+the backup. The others are peer class "ingress":
     POST /api/mapedit/x/merge       {"map_id", "rooms": [a, b, ... ≤20], "confirm": name of room a, "no_backup"?} msr
                                     (no_backup: go on when the backup fails; merge and split only)
     POST /api/mapedit/x/split       {"map_id", "room", "line": [x0,y0,x1,y1], "confirm": room name, "no_backup"?}
@@ -698,11 +700,11 @@ class MapEdit:
             ("POST", r + "undo"): (_route(self._undo), "ha"),
             ("POST", "/api/mapvault/backup"): (_route(self._backup), "ha"),
             ("GET", "/api/mapvault"): (_route(self._vault_list), "ha"),
-            ("POST", x + "merge"): (_route(self._x_merge), "ingress"),
-            ("POST", x + "split"): (_route(self._x_split), "ingress"),
+            ("POST", x + "merge"): (_route(self._x_merge), "ha"),
+            ("POST", x + "split"): (_route(self._x_split), "ha"),
             ("POST", x + "delete"): (_route(self._x_delete), "ingress"),
             ("POST", x + "temp"): (_route(self._x_temp), "ingress"),
-            ("POST", x + "restore"): (_route(self._x_restore), "ingress"),
+            ("POST", x + "restore"): (_route(self._x_restore), "ha"),
             ("POST", x + "mapping"): (_route(self._x_mapping), "ingress"),
             ("POST", x + "multi_floor"): (_route(self._multi_floor), "ingress"),
         }

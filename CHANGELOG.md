@@ -11,6 +11,7 @@ First version of this fork.
 - **Several robots without JSON.** The tab "Roboter" adds, changes and removes them, shows what each one reports, and offers a robot that dials in and is not set up yet. See [docs/MULTI-ROBOT.md](docs/MULTI-ROBOT.md).
 - **The robot's path.** `GET /api/map/path` gives the path of the running or last clean, `?history=<n>` that of an earlier one. The path now starts over with every task, whoever starts it (#54).
 - **Route `intensive` and `deep` on the E40 Ultra and E30 Ultra**, in the mopping modes (#29).
+- **For the MOVA Cockpit** in Home Assistant: merging, splitting and restoring a map also answer to Home Assistant itself, not only to the panel. They still need `map_destructive`, the typed name and a backup.
 - **Moving here** from the add-on this was forked from: one button takes over its options, robots, maps and backups. See [docs/UMZUG.md](docs/UMZUG.md) (German). The add-on asks for the Supervisor role `backup` for it.
 
 Not tested on a robot yet: the two routes, the path on the E40 and E30, map edits of a second robot, and the move.

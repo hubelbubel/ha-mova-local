@@ -121,7 +121,7 @@ Some robot commands can't be undone, so everything sent to the robot goes throug
 - No factory reset or unbind (`miIO.restore`).
 - No writes to the factory and test service (siid 99). One of them once put the robot into factory test mode, and only a power cycle got it out.
 - When the robot uploads a file it deletes its own copy, so each robot path is requested once, ever. A ledger on disk records the request before it goes out.
-- Map edits that replace a map stay off until you turn on `map_destructive`. Each asks you to type the map or room name and takes a backup first.
+- Map edits that replace a map stay off until you turn on `map_destructive`. Each asks you to type the map or room name and takes a backup first. Merging, splitting and restoring can also be sent by Home Assistant (the MOVA Cockpit, administrators only) and by other programs on the Home Assistant host; deleting a map cannot.
 - Deleting a shortcut, the multi-floor setting and camera PIN changes answer only through Home Assistant ingress, each with a one-time ticket. A PIN change stops after two failed checks (the robot locks the camera after five). Removing the camera PIN sits behind its own option, `camera_pin_remove`.
 - No vendor licence push with missing fields.
 

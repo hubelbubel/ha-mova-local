@@ -82,7 +82,8 @@ routes = {(method, path): (async handler(ctx, req, body) -> (status, body, heade
       or a path another provider uses, raises ValueError when the web listener starts.
     - peer_class, checked before the body is read:
         "ha"       loopback, HA core and the ingress proxy (web.EXTRAS_PEERS). Classes H, M and R.
-        "ingress"  the ingress proxy only (web.INGRESS_PEERS); never loopback. Class X and setup secrets.
+        "ingress"  the ingress proxy only (web.INGRESS_PEERS); never loopback. Setup secrets and class X, except
+                   merging, splitting and restoring a map (mapedit.py).
         "robot"    the robot's `device_ip` only; with `device_ip` empty, nobody.
     - body: None for GET. For POST, the seam requires `Content-Type: application/json` (415 otherwise) and a JSON
       object (400 otherwise), then passes it as a dict. Refuse unknown keys yourself.

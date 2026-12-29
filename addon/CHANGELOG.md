@@ -1,0 +1,29 @@
+# Änderungen
+
+## 0.4.3
+
+- Behoben: Beim Umzug vom bisherigen Add-on MOVA Local kamen die Einstellungen nicht mit. Danach stand nur ein Roboter mit dem Namen „MOVA V50 Ultra“ da, und weitere Roboter und das Zertifikat fehlten.
+- Schon umgezogen? Das bisherige Add-on stoppen, unter „Roboter“ auf „Noch einmal übernehmen“ tippen, danach auf „Jetzt neu starten“.
+- Fehlen die Einstellungen in der Sicherung, bricht der Umzug jetzt mit einer Meldung ab.
+
+## 0.4.2
+
+- Das Add-on heißt jetzt MOVA Hub. Entitäten, Einstellungen und Daten bleiben gleich.
+
+## 0.4.1
+
+- Ruhezeit und Laden zu günstigen Zeiten: Beginn und Ende kommen auch dann beide am Roboter an, wenn du sie direkt nacheinander änderst.
+- Fahrspur bei „Erst saugen, dann wischen“: Die Spur vom Saugen bleibt beim Wischen erhalten.
+- Fahrspur: Gerade Strecken werden nicht mehr verschoben gezeichnet.
+- Frühere Reinigungen werden der richtigen Karte zugeordnet.
+- Bei einigen Modellen erschienen Teppiche auf der gespeicherten Karte als Wände. Das ist behoben.
+
+## 0.4.0
+
+- Neue Oberfläche auf Deutsch, gemacht für das Handy: Sperrzonen, Wände, Teppiche und Möbel auf der Karte antippen, verschieben, in der Größe ändern und löschen, mit Rückgängig und einem Speichern-Knopf.
+- Räume auf der Karte umbenennen, einstellen, teilen und verbinden.
+- Karte, Räume, Sicherungen und Fahrspur für jeden Roboter, nicht nur für den ersten.
+- Mehrere Roboter unter „Roboter“ anlegen und ändern, ohne JSON.
+- Genaue Fahrspur der laufenden und früherer Reinigungen, auch für MOVA Cockpit.
+- Routen „Intensiv“ und „Tief“ beim Wischen für E40 Ultra und E30 Ultra.
+- Umzug vom bisherigen Add-on MOVA Local mit einem Knopf.

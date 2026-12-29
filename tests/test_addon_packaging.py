@@ -268,3 +268,10 @@ def test_release_script(tmp_path):
               for p in (tmp_path / "addon/mova_local").rglob("*") if p.is_file()}
     assert copied == {"__init__.py", "hub/mqtt.py", "ui/page.html"}  # stale file gone, caches, tests, metadata left out
     assert _tree(tmp_path / "addon/mova_local") == _tree(tmp_path / "mova_local")
+
+
+def test_changelog_for_home_assistant():
+    """The Supervisor shows CHANGELOG.md of the add-on folder; the running version comes first."""
+    root = Path(__file__).resolve().parent.parent
+    version = re.search(r'^version: "([^"]+)"', (root / "addon/config.yaml").read_text(), re.M)[1]
+    assert re.search(r"^## (\S+)", (root / "addon/CHANGELOG.md").read_text(), re.M)[1] == version

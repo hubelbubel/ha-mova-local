@@ -336,12 +336,17 @@ class Gallery:
         png, reason = render_frame(frame) if frame is not None else (None, reason)
         return _png(png) if png else _na(reason)
 
+    def _map_of(self, live):
+        """The saved map of the path being driven: what the live frame says, else the selected one."""
+        known = mapdata.saved_map_id(live) if live is not None else None
+        return known if known is not None else next((m["map_id"] for m in self._saved() if m["selected"]), None)
+
     async def _path(self, ctx, req, body):
         if "history" not in urllib.parse.parse_qs(req.query or "", keep_blank_values=True):
             tr, live = self._live_path()
-            return path_answer("live", tr, live.map_id if live is not None else None, None)
+            return path_answer("live", tr, self._map_of(live), None)
         n, items = _int_arg(req, "history"), self._history()
         if n is None or n >= len(items):
             return _na("no map")
         frame, reason = self._history_frame(items[n])
-        return path_answer("history", _tr(frame), frame.map_id, items[n][0]) if frame is not None else _na(reason)
+        return path_answer("history", _tr(frame), mapdata.saved_map_id(frame), items[n][0]) if frame is not None else _na(reason)

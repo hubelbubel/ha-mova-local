@@ -72,13 +72,31 @@ def tail_json(frame):
     return tail if isinstance(tail, dict) else {}
 
 
-def layout_for(tail):
-    """The layout the integration would pick for an I frame (§6.3)."""
+def layout_for(tail, frame=None):
+    """The layout the integration would pick for an I frame (§6.3); with the frame, a C map whose bits read as A is A."""
     if tail.get("fsm") == 1:
         return "B"
     if any(k in tail for k in ("saveMapId", "cover", "diff", "curtain")):
-        return "C"
+        return "A" if frame is not None and _borders_in_bit7(frame) else "C"
     return "A"
+
+
+def _borders_in_bit7(frame):
+    """True when the cells with bit 7 border the outside more than the cells with bits 5-6 (C's border bits) do.
+    Room borders run along the outside and carpet lies inside rooms, so this tells which of the two bits marks the
+    borders. observed (MOVA S70 Roller, fw 4.3.9, a tail with saveMapId): bit 7 traces the room outlines and bit 6
+    marks two mats, as in layout A, not as Tasshack's version 3 reading (bit 7 = carpet)."""
+    w, h, px = frame.width, frame.height, frame.pixels
+    touch = [0, 0]  # [bit 7 cells, bits 5-6 cells] with an outside 4-neighbour
+    for i in range(min(len(px), w * h)):
+        p = px[i]
+        if not p & 0x1F or not p & 0xE0:
+            continue
+        x = i % w
+        if any(px[j] == 0 for j in (i - w, i + w) if 0 <= j < w * h) or (x and px[i - 1] == 0) \
+                or (x < w - 1 and px[i + 1] == 0):
+            touch[0 if p & 0x80 else 1] += 1
+    return touch[0] > touch[1]
 
 
 def _int(v):
@@ -285,7 +303,7 @@ def build(frame, layout=None, updated_at=None):
     if frame.width * frame.height == 0 or frame.grid_size <= 0:
         return None
     tail = tail_json(frame)
-    layout = layout or layout_for(tail)
+    layout = layout or layout_for(tail, frame)
     attr, room, (left, top) = rooms(frame, layout)
     _, image = decode_cells(frame.pixels, layout)
     s = scale_for(frame.width, frame.height)

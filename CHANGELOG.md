@@ -2,6 +2,17 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history.
 
+## 0.4.1
+
+- **Do not disturb and off-peak charging:** start and end set within two seconds both reach the robot. The second one used to get lost without a message.
+- **The robot's path, "mopping after sweeping":** the mop pass goes on with the path of the sweep instead of wiping it. An old path no longer stays when a clean began while the add-on was down, and resuming a paused clean through the integration keeps the path. After Peter van der Perk's work upstream ([PR #60](https://github.com/JustAnotherPU/mova-local-ha/pull/60)).
+- **The robot's path, straight drives:** a step the robot repeats is no longer taken for a resend, which moved everything after it. Points given as absolute positions inside a line are read too.
+- **Past cleans name the right map.** The number in their header is a session counter, so they looked like cleans on another map (PR #60).
+- **Saved maps** of robots whose map looks like one layout and is written in another no longer show carpets as walls (PR #60, seen on a MOVA S70 Roller).
+- **Licence switch:** a robot that waits for a task on its dock counts as docked ([PR #78](https://github.com/JustAnotherPU/mova-local-ha/pull/78) by gdamms).
+
+Not tested on a robot yet.
+
 ## 0.4.0
 
 First version of this fork.

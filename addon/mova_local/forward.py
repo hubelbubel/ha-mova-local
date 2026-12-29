@@ -11,13 +11,14 @@ import json
 import logging
 import time
 
-from . import frames, path as path_mod
+from . import entities, frames, path as path_mod
 
 log = logging.getLogger(__name__)
 
 PATH_FILE = "map_path.txt"  # RULES §2
 PATH_MAX = 200_000  # characters kept: a long clean of a whole floor stays complete (/api/map/path)
 SYNTHETIC_PATH_MAX = 30000  # PROTOCOL §4.5 step 4: what the synthetic I-frame carries
+PASS_GAP = 300.0  # s: the mop pass of "mopping after sweeping" opens about 20 s after the sweep pass [upstream #60]
 TASK_STATUS = (4, 7)  # 0 or 11 = no task (entities.task_open): a task that opens starts a new path
 
 # inferred (stub): saved-map pixel -> frame-map pixel. The spec gives only "the low 6 bits are the room id"
@@ -29,7 +30,7 @@ _SAVED_TO_FRAME = bytes((p & 0x3F) << 2 for p in range(256))
 
 
 class Forward:
-    def __init__(self, broker, store, uid, model, region):
+    def __init__(self, broker, store, uid, model, region, cache=None):
         self.broker, self.store, self.uid, self.model, self.region = broker, store, uid, model, region
         self._ids = itertools.count(1)  # inferred: ids of synthetic pushes; the integration does not match them
         self._saved = (None, None)  # (stat key of upload /9, saved map Frame or None)
@@ -38,6 +39,12 @@ class Forward:
         self._tails = set()  # (frame type, tail key names) already logged (#12)
         file = store.root / PATH_FILE
         self.path = file.read_text(errors="replace")[-PATH_MAX:] if file.exists() else ""
+        self.cache = {} if cache is None else cache  # the robot's property cache
+        self._stored = (file.stat().st_mtime, self.path) if self.path else None  # until _check_stored judged it
+        self._last = None  # (frame id, tr) of the newest live frame with a path
+        self._after = False  # a task of this path ran in the mode "mopping after sweeping"
+        self._completed = None  # when the last cleaning record said completed
+        self._pass, self._pass_at = None, 0.0  # the sweep pass's path while its mop pass runs, last seen open
         broker.on_robot_publish(self._on_publish)
 
     def topic(self):
@@ -151,20 +158,72 @@ class Forward:
             self._tails.add(sig)
             log.info("live frame type %s, tail keys %r", sig[0], ",".join(sig[1])[:600])
         tr = _tail(frame).get("tr")  # inferred: padding around the JSON tail is tolerated
-        if isinstance(tr, str) and tr:
-            new = path_mod.cut(path_mod.join(self.path, tr, frame.frame_type == ord("I")), PATH_MAX)
-            if new != self.path:
-                self._set_path(new)
+        if not (isinstance(tr, str) and tr) or (frame.frame_id, tr) == self._last:
+            return  # the same frame again; a straight drive repeats its step in new frames, and those count [#60]
+        self._last = frame.frame_id, tr
+        done, path, whole = self._pass or "", self.path, frame.frame_type == ord("I")
+        if done and path.startswith(done) and not tr.startswith(done):  # an I-frame of the mop pass replaces only that
+            new = done + path_mod.join(path[len(done):], tr, whole)
+        else:
+            new = path_mod.join(path, tr, whole)
+        new = path_mod.cut(new, PATH_MAX)
+        if new != path:
+            self._set_path(new)
 
     def _task_state(self, items):
         """A task that opens starts a new path, whoever started it (this add-on, a schedule on the robot, its buttons).
-        A pause for charging keeps 4.7 open, so the path goes on after it."""
-        value = next((it.get("value") for it in reversed(items) if isinstance(it, dict)
-                      and (it.get("siid"), it.get("piid")) == TASK_STATUS and it.get("code", 0) == 0), None)
-        if type(value) is not int:
+        A pause for charging keeps 4.7 open, so the path goes on after it. "Mopping after sweeping" runs as two tasks:
+        the mop task opens on the dock shortly after the sweep's completed record and goes on with its path
+        [observed upstream, MOVA S70: JustAnotherPU/mova-local-ha#60]."""
+        seen = {(it.get("siid"), it.get("piid")): it.get("value") for it in items
+                if isinstance(it, dict) and it.get("code", 0) == 0}
+        value, now = seen.get(TASK_STATUS), time.time()
+        if type(value) is int:
+            was, self._task = self._task, value not in (0, 11)
+            if self._task and was is False:
+                self._opens(now)
+        if self._task and self._pass is not None:
+            self._pass_at = now
+        if self._task and self._mode(seen) == "mopping_after_sweeping":
+            self._after = True
+        self._check_stored(seen, now)
+
+    def _mode(self, seen):
+        return entities.mode({(4, 23): (seen[(4, 23)],)} if (4, 23) in seen else self.cache)
+
+    def _opens(self, now):
+        if self._pass is not None:  # the state may go back and forth before the first point of the mop pass
+            if self.path == self._pass and abs(now - self._pass_at) < PASS_GAP:
+                return
+        elif self.path and self._after and self._completed is not None and 0 <= now - self._completed < PASS_GAP \
+                and entities.on_dock(self.cache):
+            self._pass, self._pass_at = self.path, now  # one mop pass per job
             return
-        was, self._task = self._task, value not in (0, 11)
-        if self._task and was is False:
+        self.clear_path()
+
+    def _check_stored(self, seen, now):
+        """The path an earlier run left is kept while no task is open. With a task open it stays only when it can be
+        that task's: last written after the task began (cleaning time 4.2), with 10 minutes to spare."""
+        if self._stored is None or self._task is None:
+            return
+        if self._task:
+            minutes = seen.get((4, 2), entities.num(self.cache, (4, 2)))
+            if type(minutes) is not int:
+                return  # not known yet: a later push decides
+            written, old = self._stored
+            if now - written > 60 * minutes + 600 and self.path.startswith(old):
+                self._set_path(self.path[len(old):])  # what came since the start is this task's
+        self._stored = None
+
+    def on_event(self, siid, eiid, arguments):
+        """A cleaning record (event 4.1) that says completed: the next task may be the mop pass of the same job."""
+        if (siid, eiid) == (4, 1):
+            done = any(isinstance(a, dict) and a.get("piid") == 13 and a.get("value") in (1, True) for a in arguments)
+            self._completed = time.time() if done else None
+
+    def start_sent(self):
+        """The integration's start (2/1) was answered: a new clean, unless a task is open (then it resumed one)."""
+        if self._task is not True:
             self.clear_path()
 
     def synthetic_iframe(self, now=None):
@@ -191,7 +250,8 @@ class Forward:
         return frames.encode(frame)
 
     def clear_path(self):
-        """A new clean starts (action 2/1 through the integration, or a task seen opening)."""
+        """A new clean starts (a task seen opening)."""
+        self._after, self._completed, self._pass, self._stored = False, None, None, None
         self._set_path("")
 
     def _set_path(self, path):

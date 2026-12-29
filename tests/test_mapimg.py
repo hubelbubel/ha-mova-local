@@ -7,6 +7,7 @@ import json
 import struct
 import zlib
 from collections import Counter
+from types import SimpleNamespace
 
 import pytest
 
@@ -399,3 +400,13 @@ def test_camera_vacuum_and_sensor_attributes():
     assert state == "Kitchen 2"
     assert attrs == {"room_id": A_ID, "room_name": "Kitchen 2", "room_icon": "mdi:home-outline"}
     assert mapimg.current_room_sensor(m, None, on_dock=False) == (None, None)
+
+
+def test_a_c_map_whose_borders_are_in_bit_7_reads_as_a():
+    """MOVA S70 (upstream #60): saveMapId in the tail, but bit 7 traces the outline and bit 6 marks a carpet."""
+    def cells(border, inner):
+        return bytes(0 if x in (0, 7) or y in (0, 7) else 1 | border if x in (1, 6) or y in (1, 6) else
+                     1 | inner if x in (3, 4) and y in (3, 4) else 1 for y in range(8) for x in range(8))
+    tail = {"saveMapId": 1}
+    for border, inner, want in ((0x80, 0x40, "A"), (0x20, 0x80, "C")):
+        assert mapimg.layout_for(tail, SimpleNamespace(width=8, height=8, pixels=cells(border, inner))) == want

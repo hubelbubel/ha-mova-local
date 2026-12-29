@@ -1,5 +1,9 @@
 """The robot's path (#54): the `tr` text, collecting it per task, GET /api/map/path. All paths are made up."""
+import dataclasses
+import itertools
 import json
+import os
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -30,15 +34,15 @@ def test_a_cut_path_starts_at_its_first_whole_line():
 
 def test_join_adds_pieces_and_takes_a_whole_path():
     p = path.join(path.join("", "S1,2"), "L3,4")
-    assert p == "S1,2L3,4" and path.join(p, "L3,4") == p  # a resend
+    assert p == "S1,2L3,4" and path.join(p, "L3,4") == p + "L3,4"  # a straight drive repeats its step
     assert path.join(p, "S1,2L3,4L5,6", whole=True) == "S1,2L3,4L5,6"  # an I-frame holds it all
     assert path.join(p, "S1,2", whole=True) == p  # and an older one takes nothing away
     assert path.join(p, "L9,9", whole=True) == p + "L9,9"
 
 
-def forward(tmp_path):
+def forward(tmp_path, cache=None):
     broker = SimpleNamespace(did=DID, on_robot_publish=lambda cb: None, send_to_subscribers=lambda t, p: 0)
-    return Forward(broker, Store(tmp_path), "", "mova.vacuum.r9504a", "eu")
+    return Forward(broker, Store(tmp_path), "", "mova.vacuum.r9504a", "eu", cache)
 
 
 def push(f, *items):
@@ -46,8 +50,12 @@ def push(f, *items):
         {"siid": s, "piid": p, "value": v} for s, p, v in items]}}).encode())
 
 
-def live(tr, kind="P"):
-    return 6, 1, frames.encode(frame(kind=kind, tail={"tr": tr}))
+_ids = itertools.count(1)
+
+
+def live(tr, kind="P", frame_id=None):
+    n = next(_ids) if frame_id is None else frame_id
+    return 6, 1, frames.encode(dataclasses.replace(frame(kind=kind, tail={"tr": tr}), frame_id=n))
 
 
 def test_every_new_task_starts_a_new_path_whoever_started_it(tmp_path):
@@ -80,19 +88,96 @@ def test_route_live_and_history(tmp_path):
     assert status == 404 and body == {"available": False, "reason": "no path yet"}
     g._live_path = lambda: (TR, frame(map_id=7))
     status, body, _ = get(g, ctx, "/api/map/path")
-    assert status == 200 and (body["source"], body["map_id"], len(body["segments"])) == ("live", 7, 2)
+    assert status == 200 and (body["source"], body["map_id"], len(body["segments"])) == ("live", None, 2)
+    g._live_path = lambda: (TR, frame(map_id=1, tail={"curid": "7"}))  # the header id 1 is a session counter
+    assert get(g, ctx, "/api/map/path")[1]["map_id"] == 7
 
-    put(store, "ali_dreame/x/1", frames.encode(frame(map_id=5, tail={"tr": TR})))
+    put(store, "ali_dreame/x/1", frames.encode(frame(map_id=1, tail={"tr": TR, "curid": 5})))
     put(store, "ali_dreame/x/2", frames.encode(frame(map_id=5)))
     for t, name in ((100, "ali_dreame/x/2"), (200, "ali_dreame/x/1"), (300, "gone")):
         store.append_event(4, 1, [{"piid": 9, "value": name}], t=t)
     index = get(g, ctx, "/api/gallery")[1]["history_maps"]
     assert [(h["available"], h["path"]) for h in index] == [(False, False), (True, True), (True, False)]
     status, body, _ = get(g, ctx, "/api/map/path", "history=1")
-    assert status == 200 and (body["source"], body["time"], body["length"]) == ("history", 200, 0.0)
+    assert status == 200 and (body["source"], body["time"], body["length"]) == ("history", 200, 0.0) and body["map_id"] == 5
     assert body["segments"] == path.parse(TR)
     for query, reason in (("history=0", "not stored"), ("history=2", "no path in this map"), ("history=9", "no map"),
                           ("history=x", "no map"), ("history=", "no map")):
         assert get(g, ctx, "/api/map/path", query)[:2] == (404, {"available": False, "reason": reason}), query
 
 
+def test_an_absolute_point_can_continue_a_line():
+    assert path.parse("S1,1l5,5L1,1") == [{"type": "sweep", "points": [[1, 1], [5, 5], [6, 6]]}]
+
+
+def test_the_same_frame_counts_once_and_a_repeated_step_every_time(tmp_path):
+    f = forward(tmp_path)
+    push(f, live("S1,1"))
+    push(f, live("L5,0", frame_id=900))
+    push(f, live("L5,0", frame_id=900))  # sent twice
+    push(f, live("L5,0", frame_id=901))  # straight on
+    assert f.path == "S1,1L5,0L5,0"
+
+
+DOCK = {(3, 2): (1,), (4, 23): (3,)}  # on the dock, mopping after sweeping
+
+
+def sweep_then(tmp_path, done=1, cache=DOCK):
+    f = forward(tmp_path, dict(cache))
+    push(f, (4, 7, 0))
+    push(f, (4, 7, 1), live("S1,1L1,1"))
+    f.on_event(4, 1, [{"piid": 13, "value": done}])
+    push(f, (4, 7, 0))
+    return f
+
+
+def test_the_mop_pass_goes_on_with_the_sweeps_path(tmp_path):
+    f = sweep_then(tmp_path)
+    push(f, (4, 7, 1))
+    push(f, (4, 7, 0))  # the state goes back and forth before the first point
+    push(f, (4, 7, 1), live("M9,9"))
+    assert f.path == "S1,1L1,1M9,9"
+    push(f, live("M9,9L1,1", "I"))  # an I-frame with the mop pass alone keeps the sweep
+    assert f.path == "S1,1L1,1M9,9L1,1"
+    f.on_event(4, 1, [{"piid": 13, "value": 1}])
+    push(f, (4, 7, 0))
+    push(f, (4, 7, 1))  # one mop pass per job: this is a new clean
+    assert f.path == ""
+
+
+@pytest.mark.parametrize("done, cache", [(0, DOCK), (1, {**DOCK, (4, 23): (2,)}), (1, {**DOCK, (3, 2): (2,)})])
+def test_any_other_task_after_a_sweep_starts_again(tmp_path, done, cache):
+    f = sweep_then(tmp_path, done, cache)
+    push(f, (4, 7, 1))
+    assert f.path == ""
+
+
+def test_a_task_long_after_the_sweep_is_a_new_clean(tmp_path):
+    f = sweep_then(tmp_path)
+    f._completed -= 301
+    push(f, (4, 7, 1))
+    assert f.path == ""
+
+
+def test_an_old_path_goes_when_a_task_is_open_after_a_restart(tmp_path):
+    for age, kept in ((3600, ""), (300, "S1,1L2,2")):
+        push(forward(tmp_path), live("S1,1"))
+        f0 = forward(tmp_path)
+        f0._set_path("S1,1L2,2")
+        stamp = time.time() - age
+        os.utime(tmp_path / "map_path.txt", (stamp, stamp))
+        f = forward(tmp_path)
+        push(f, (4, 7, 1))
+        assert f.path == "S1,1L2,2"  # the cleaning time is not known yet
+        push(f, live("S7,7"), (4, 2, 5))
+        assert f.path == kept + "S7,7"
+
+
+def test_resuming_through_the_integration_keeps_the_path(tmp_path):
+    f = forward(tmp_path)
+    push(f, live("S1,1"), (4, 7, 1))
+    f.start_sent()
+    assert f.path == "S1,1"
+    push(f, (4, 7, 0))
+    f.start_sent()
+    assert f.path == ""

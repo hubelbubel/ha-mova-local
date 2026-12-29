@@ -297,7 +297,7 @@ class CloudApi:
         action = params.get("siid"), params.get("aiid")
         if action == (2, 1):
             # inferred: cleared once the robot answered the start, not when the request arrives
-            self.forward.clear_path()  # a new clean starts (PROTOCOL §4.5 step 4)
+            self.forward.start_sent()  # a new clean starts (PROTOCOL §4.5 step 4), or a paused one goes on
         elif action == (6, 1):
             blob = self.synthetic()
             if blob is not None and (result is None or isinstance(result, dict)):

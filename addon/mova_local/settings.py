@@ -57,6 +57,7 @@ import re
 
 from . import entities as ent
 from . import say
+from .commands import RateLimited
 from .guard import IANA, TIME_ZONE
 from .tables import ACTIONS, PROPERTIES, AIProperty
 
@@ -720,6 +721,7 @@ class Settings:
         self.poll = tuple(sorted(pairs))
         self.commands = {f"{component}/{suffix}": functools.partial(self._command, suffix)
                          for suffix, component in ENTITIES.items()}
+        self._writes = asyncio.Lock()  # one read-change-write at a time: two fields of one property never overwrite each other
         self.previous = {}  # last non-zero self-clean value per frequency, as Tasshack keeps it [T device.py:1055-1062]
 
     def configs(self, ctx):
@@ -740,6 +742,16 @@ class Settings:
         return out
 
     async def _command(self, suffix, ctx, payload):
+        if suffix not in FRESH:
+            return await self._write(suffix, ctx, payload)
+        async with self._writes:
+            try:
+                await self._write(suffix, ctx, payload)
+            except RateLimited:  # start and end of a period set one right after the other: the second waits its turn
+                await asyncio.sleep(DND_PERIOD + 0.1)
+                await self._write(suffix, ctx, payload)
+
+    async def _write(self, suffix, ctx, payload):
         if suffix in FRESH and exists(ctx.cache, suffix):
             await ctx.call("get_properties", [{"siid": s, "piid": p} for s, p in FRESH[suffix]])
         for params in plan(ctx.cache, suffix, payload, self.previous) or ():

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import DID
 
+from mova_local.commands import RateLimited
 from mova_local import settings as st
 from mova_local.discovery import Discovery
 from mova_local.guard import ENGINEERING_PIIDS, ENGINEERING_SIID, FACTORY_SIID
@@ -723,3 +724,34 @@ def test_dnd_delete_and_time_zone_pass_the_real_guard(tmp_path):
     guard = Guard(Store(tmp_path))
     guard.check("action", {"did": DID, "siid": 5, "aiid": 1, "in": [{"piid": 4, "value": "3"}]}, INTERNAL)
     guard.check("miIO.config_tz", {"tz": "Europe/Paris"}, INTERNAL)
+
+
+@pytest.mark.parametrize("a, b, prop", [("dnd_start", "dnd_end", (5, 4)),
+                                        ("off_peak_charging_start", "off_peak_charging_end", (3, 3))])
+def test_start_and_end_set_together_both_reach_the_robot(monkeypatch, a, b, prop):
+    """The second write waits out the rate limit and starts from what the first one wrote."""
+    first = task(1) if prop == (5, 4) else {"enable": True, "startTime": "22:00", "endTime": "08:00"}
+    waits = []
+
+    class Ctx(FakeCtx):
+        async def call(self, method, params, key=None, period=1.0):
+            await real(0)  # lets the other command run in between
+            if method == "set_properties":
+                if any(c[0] == "set_properties" for c in self.calls) and not waits:
+                    raise RateLimited("rate limit")
+                self.robot[prop] = params[0]["value"]
+            return await super().call(method, params, key, period)
+
+    real = asyncio.sleep
+
+    async def sleep(s):
+        waits.append(s)
+    monkeypatch.setattr(st.asyncio, "sleep", sleep)
+    ctx, prov = Ctx({prop: json.dumps([first] if prop == (5, 4) else first)}), st.Settings()
+
+    async def go():
+        await asyncio.gather(prov.commands[f"text/{a}"](ctx, b"21:15"), prov.commands[f"text/{b}"](ctx, b"07:15"))
+    asyncio.run(go())
+    now = json.loads(ctx.robot[prop])
+    now = now[0] if prop == (5, 4) else now
+    assert "21:15" in now.values() and "07:15" in now.values() and waits == [st.DND_PERIOD + 0.1]

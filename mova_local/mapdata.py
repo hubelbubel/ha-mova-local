@@ -234,6 +234,32 @@ def _num(v):
     return type(v) in (int, float)
 
 
+def _curid(tail):
+    """Tail `curid`, the id of the saved map a live or history frame belongs to: an int in task frames, a digit string
+    in docked ones and in history maps [observed]. None when absent or not an id (0 and below: no saved map)."""
+    try:
+        n = int(str(tail.get("curid")))
+    except ValueError:
+        return None
+    return n if n > 0 else None
+
+
+def saved_map_id(frame):
+    """The saved map the robot was using when it made this live or history frame, by the id it had then: a saved map's
+    id changes when the robot updates the map [Tasshack: docs/map.md]. Tail `curid`, else the header id of the saved
+    map embedded in tail `rism` [Tasshack: map.py]. None when neither says it or the two disagree. Never the frame's
+    own header id: that is a session counter (1 where the saved map is 3 on a MOVA V50 [observed])."""
+    tail = mapimg.tail_json(frame)
+    curid, rism = _curid(tail), tail.get("rism")
+    try:
+        embedded = frames.decode(rism).map_id if isinstance(rism, str) else None
+    except ValueError:
+        embedded = None
+    if curid is None or embedded is None:
+        return embedded if curid is None else curid
+    return curid if curid == embedded else None
+
+
 def live_carpet_cleanset(frame, map_id):
     """`carpetcleanset` of a live frame, when the frame belongs to saved map `map_id`; else None. A live frame names
     its saved map in tail `curid` (an int in task frames, a digit string in docked ones; observed 06/12); its
@@ -534,7 +560,7 @@ def from_frame(frame):
         tail = None
     ids = None
     if frame.frame_type == ord("I") and frame.width * frame.height:
-        room, _ = mapimg.decode_cells(frame.pixels, mapimg.layout_for(tail if isinstance(tail, dict) else {}))
+        room, _ = mapimg.decode_cells(frame.pixels, mapimg.layout_for(tail if isinstance(tail, dict) else {}, frame))
         # a docked robot's frame after a map edit has no room pixels but a full cleanset: rooms come from the tail
         ids = {i for i in set(room) if 1 <= i <= 63} or None
     model = decode(tail, ids)

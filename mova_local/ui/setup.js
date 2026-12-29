@@ -654,4 +654,8 @@ async function load() {
   await refresh();
 }
 
-if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", load);
+if (typeof document !== "undefined") {
+  // Home Assistant keeps the edges of the screen free for this page again; the app page (frame.js) does that itself.
+  if (window.parent !== window) window.parent.postMessage({type: "home-assistant/unsubscribe-properties"}, "*");
+  document.addEventListener("DOMContentLoaded", load);
+}

@@ -2,6 +2,7 @@
 import {$, S, button, el, getOwn, icon, ok, setupUi} from "./ui.js";
 import * as editor from "./editor.js";
 import * as robots from "./robots.js";
+import * as frame from "./frame.js";
 
 const TABS = {view: ["Karte", "map"], edit: ["Bearbeiten", "edit"], rooms: ["Räume", "rooms"], robots: ["Roboter", "robot"]};
 let tab = "view";
@@ -62,4 +63,5 @@ async function load() {
   show(fresh ? "robots" : tab);
 }
 
+frame.setup();
 document.addEventListener("DOMContentLoaded", load);

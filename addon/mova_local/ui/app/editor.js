@@ -160,7 +160,7 @@ const px = n => n / E.view.k;
 
 // Moves the map up when the panel covers this point.
 function reveal(point) {
-  const y = C.toScreen(E.view, point)[1], free = size()[1] - (beside() ? 100 : $("panel").offsetHeight + 110);
+  const y = C.toScreen(E.view, point)[1], free = beside() ? size()[1] - 100 : $("panel").offsetTop - 22;
   if (y > free) {
     E.view = {...E.view, y: E.view.y + free - y};
     E.touched = true;

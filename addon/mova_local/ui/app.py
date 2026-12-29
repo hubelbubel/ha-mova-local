@@ -16,7 +16,7 @@ from pathlib import Path
 _DIR = Path(__file__).parent / "app"
 _CSP = "default-src 'self'; object-src 'none'; base-uri 'none'"  # the page has no inline script or style
 _TYPES = {"html": "text/html", "css": "text/css", "js": "text/javascript"}
-FILES = ("app.css", "core.js", "ui.js", "editor.js", "robots.js", "main.js")
+FILES = ("app.css", "core.js", "ui.js", "editor.js", "robots.js", "frame.js", "main.js")
 
 
 def _file(name):

@@ -57,6 +57,12 @@ def test_no_inline_script_style_or_markup_from_text():
     assert refs == ["app/app.css", "app/main.js"]  # relative: ingress prefixes the path
 
 
+def test_the_page_takes_the_full_height_in_home_assistant_and_the_older_pages_give_it_back():
+    assert '"home-assistant/subscribe-properties", handleSafeArea: true' in FILES["frame.js"]
+    for name in ("setup.js", "map.js"):
+        assert "home-assistant/unsubscribe-properties" in (UI.parent / name).read_text()
+
+
 def test_every_id_the_scripts_name_exists():
     ids = set(re.findall(r'\bid="([^"]+)"', HTML)) | {"sel-size"}  # made by the editor
     assert set(re.findall(r'\$\("([^"]+)"\)', JS)) <= ids

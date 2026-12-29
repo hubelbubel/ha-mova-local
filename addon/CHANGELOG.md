@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.4.5
+
+- iPhone: Die Seite reicht jetzt bis zum unteren Bildschirmrand, und die Navigationsleiste sitzt tiefer.
+- iPhone: Der leere Streifen unter der Kopfzeile von Home Assistant ist weg.
+
 ## 0.4.4
 
 - DNS-Prüfung in der Einrichtung: Ist die Umleitung im Router nur für die Roboter eingetragen, meldet die Prüfung keinen Fehler mehr. Sind alle Roboter verbunden, gilt sie als bestanden, vorher steht dort „UNCLEAR“ (unklar).

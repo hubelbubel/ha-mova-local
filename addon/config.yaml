@@ -1,6 +1,6 @@
 # Kept flat (one "key: value" per line, values quoted) so tests/test_addon_packaging.py can read it without a YAML library.
 name: "MOVA Hub"
-version: "0.4.5"
+version: "0.4.6"
 slug: "mova_local"
 description: "Local stand-in for the MOVA cloud: robot MQTT broker, uploads, real-time video hub and a setup page"
 arch:
@@ -60,6 +60,7 @@ options:
   synthetic_iframe: false
   select_saved_map_before_room_clean: false
   map_layout: ""
+  map_clean: false
   obstacle_photos: true
   photo_export: false
   photo_export_dir: "/media/mova/photos"
@@ -115,6 +116,7 @@ schema:
   synthetic_iframe: "bool"
   select_saved_map_before_room_clean: "bool"
   map_layout: "str?"
+  map_clean: "bool"
   obstacle_photos: "bool"
   photo_export: "bool"
   photo_export_dir: "str"

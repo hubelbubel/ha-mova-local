@@ -2,6 +2,14 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history.
 
+## 0.4.6
+
+Taken over from MOVA Local 0.3.23:
+
+- **Cleaned map (new option `map_clean`, off by default):** a second map camera, `camera.<name>_map_clean`, without the floor the lidar draws behind mirrors and windows. It applies to every robot; the first map camera stays as it is. By DastardlyDino ([PR #71](https://github.com/JustAnotherPU/mova-local-ha/pull/71)).
+- **`sensor.<name>_washing_what`** tells a base cleaning (`station`) from a mop wash (`mops`). Only a base cleaning started with the button `base_station_cleaning` is known; one started on the robot or in the vendor app reads `mops`. By gdamms ([PR #78](https://github.com/JustAnotherPU/mova-local-ha/pull/78)).
+- **Licence switch:** a robot driving home no longer counts as docked.
+
 ## 0.4.5
 
 - **The app page fills the iPhone screen.** Inside Home Assistant it left the height of the notch free below the header and ended above the home indicator. It now asks Home Assistant for the full height and keeps clear of the edges itself; the navigation bar sits lower.

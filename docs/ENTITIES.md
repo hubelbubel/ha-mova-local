@@ -210,6 +210,7 @@ State topic `<base>/sensor/<suffix>/state`. "enum" = E4 + E5.
 | `station_drainage_status` | Station Drainage Status | 27.5 | `idle` (0), `draining` (1) | | |
 | `hot_water_status` | Hot Water Status | 27.15 | `disabled` (0), `enabled` (1) | | |
 | `self_wash_base_status` | Self-Wash Base Status | 4.25 | `idle` (0), `washing` (1), `drying` (2), `returning` (3), `paused` (4), `clean_add_water` (5), `returning_to_drain` (6), `returning_for_dry_mop` (7) | | |
+| `washing_what` | Washing What | 4.25 | `station`, `mops`, `none`: the robot reports a base cleaning as `washing` too. `station` when the washing follows a press of `base_station_cleaning`; one started on the robot or in the vendor app reads `mops` | | |
 | `auto_empty_status` | Auto Empty Status | 15.5 | `idle` (0), `active` (1), `not_performed` (2), `returning` (3) | | |
 | `low_water_warning` | Low Water Warning | 4.41 | `no_warning` (0, 1), `no_water_left` (2), `no_water_left_after_clean` (3), `no_water_for_clean` (4), `low_water` (5), `tank_not_installed` (6) | | |
 | `drying_progress` | Drying Progress | 4.64 | int | % | `drying` |
@@ -402,6 +403,7 @@ Attributes of `camera.<P>_map` (the page reads all of these) [observed keys]:
 - Published as an MQTT `camera` (not `image`: the page builds its URL from `camera.<P>_map`): `topic` = `<base>/camera/map/image`, raw PNG bytes, retained; `json_attributes_topic` = `<base>/camera/map/attributes`. Name `Current Map`. The entity state is `idle` instead of today's timestamp; the page falls back to `updated_at` [observed]. If HA shows a broken image with raw bytes, switch to `image_encoding: b64` (§12 Q1).
 - Size: a flat palette image of a home is a few tens of kB; cap at 1 MB and log if exceeded (`mqtt_codec.MAX_PACKET` is 2 MiB).
 - Until a saved map decodes: no image, no attributes, camera unavailable through `<base>/avail/map`.
+- `camera.<P>_map_clean` (name: Current Map (cleaned); `mapclean.py`; `all` set, only with the option `map_clean` on, off by default): the same saved map, scale, calibration and attributes, without the floor the lidar saw in mirrors and through windows, and with each room's box recomputed. Topics `<base>/camera/map_clean/image`, `.../attributes` and `<base>/avail/map_clean`. The cleanup runs in a thread, once per new saved map, so the picture follows `camera.<P>_map` by some seconds on a big map or a slow machine. Exclude it from HA's recorder too (§8 step 7).
 
 ## 7. Safety
 

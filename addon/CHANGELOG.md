@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.4.6
+
+- Aufgeräumte Karte: Mit der neuen Option `map_clean` gibt es je Roboter eine zweite Karte ohne die falschen Flächen, die der Laser hinter Spiegeln und Fenstern sieht. Die bisherige Karte bleibt unverändert. Ab Werk aus.
+- Neuer Sensor „Washing What“: unterscheidet die Stationsreinigung (`station`) von der Moppwäsche (`mops`). Erkannt wird nur eine Stationsreinigung, die über Home Assistant gestartet wurde.
+
 ## 0.4.5
 
 - iPhone: Die Seite reicht jetzt bis zum unteren Bildschirmrand, und die Navigationsleiste sitzt tiefer.

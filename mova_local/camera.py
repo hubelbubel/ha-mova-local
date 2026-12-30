@@ -4,7 +4,7 @@ Every camera command is an action on siid 10001 through robot.call, so the one g
 4/6 upload is issued to the guard first (guard.issue) and ledgered there (RULES R2, R3); this module never
 touches the ledger and never retries a 4/6. Clip ends use `interupt` and the loop never exits with a
 clip open (R8). Clips and real-time never run together, and real time keeps the session alive every 20 s
-while a viewer exists and sends monitor `end` when the last one leaves (R8).
+while a viewer exists and sends monitor `end` when the last one leaves, or RT_LINGER later (R8).
 
 PLAN3 (slice D): the PIN latch (B1; a hard latch, code 3 or one try left, survives a PIN change and needs the setup
 page's clear), the PIN change (§2: change_pin, settled at the first verify after a restart with a pending key in
@@ -27,6 +27,7 @@ import os
 import re
 import secrets
 import time
+from datetime import datetime
 from urllib.parse import urlsplit
 
 from . import guard, httpd, replies
@@ -71,12 +72,33 @@ RT_READ_TIMEOUT = 20.0
 # request. RT_ATTEMPTS bounds pulls that fail at once.
 RT_ATTEMPTS = 30
 RT_TOTAL = 27.0
-RT_HINTS = {502: " (the robot sends no live video during Do Not Disturb)",  # live 06/12
+# live 14/12 (V50): out of Do Not Disturb the robot's video service can also stay silent for over 27 s after a
+# monitor start, so the Do Not Disturb hint goes only with a period covering now (takephoto.dnd_active)
+RT_HINTS = {502: " (the robot's video service did not answer in time: try again)",
             # live 14/12 (V50): after an add-on restart the robot's video service registers 3 to 6 minutes later
             503: " (the robot's video service has not registered with the add-on yet: this takes a few minutes after"
                  " an add-on restart)",
             504: " (the robot's video service is reconnecting, as after an add-on restart: try again in a minute"
                  " or two)"}
+DND_HINT = " (the robot sends no live video during Do Not Disturb, which is on now)"  # live 06/12
+# live 14/12 (V50): for 50 min after a reconnect of its video service, nearly every start took 12-28 s or failed, on
+# every monitor; an add-on restart cleared it at once. Good runs start within ~8 s, with a lone 16-17 s right after a
+# reconnect. So, after HEAL_RUN slow or failed starts in a row (spread over HEAL_SPAN: two viewers of one start count
+# it twice) ending on a failure, the add-on asks the Supervisor for a restart: at most one per HEAL_GAP and HEAL_DAY
+# per 24 h, kept in HEAL_FILE as a restart forgets memory. Not counted: the first HEAL_GRACE after start (VIDEO §5.7),
+# Do Not Disturb, a video service seen reconnecting (504), a robot not reached.
+HEAL_SLOW = 12.0
+HEAL_RUN = 3
+HEAL_SPAN = 60.0
+HEAL_GRACE = 300.0
+HEAL_GAP, HEAL_DAY = 1800.0, 3
+HEAL_FILE = "video_heal.json"
+HEAL_DELAY = 1.0  # s: the start's 502 reaches the client before the add-on goes
+# #77 (X50): starts right after a monitor end often got no video. A start that failed, or a viewer that left, keeps the
+# monitor open RT_LINGER longer, so the next request goes on with the robot's warm-up instead of starting it again.
+# Only while the monitor gave video in the last RT_WARM (or was started then): a dead one is not kept for ever.
+RT_LINGER = 20.0
+RT_WARM = 60.0
 RT_LAST_READ = 2.0  # a pull's hub read ends by RT_TOTAL + RT_LAST_READ: answer or give-up (~1 s) fits, start < 30 s
 # PLAN3 B1: {code, fail, pin_check}; while it holds, no PIN verify is sent. PIN-equivalent (pin_check falls to 10^4
 # guesses for a 4-digit PIN), so it is written 0600 like setup.json (Store.write_atomic).
@@ -207,8 +229,12 @@ class Camera:
         self.viewers = 0
         self._rt_lock = asyncio.Lock()
         self._rt = None  # (session, extra fields) of the open monitor
+        self._monitor_ended = None  # when the last monitor was ended: does a quick restart slow the start down? (#77)
         self._exclusive = False  # the open monitor belongs to an exclusive viewer (say, assistant): no one joins
         self._keep = None
+        self._linger = None  # task that ends a monitor no viewer uses any more (RT_LINGER); viewers is 0 meanwhile
+        self._warm = 0.0  # monotonic time the open monitor was started or last gave video
+        self._lost = False  # a keep-alive of the open monitor failed: do not use it again
         self.live = store.root / "live"
         self.segments = []  # [(seq, seconds)], oldest first
         self.error = None
@@ -223,6 +249,10 @@ class Camera:
         self._changing = False  # a PIN change is in flight: no verify, clip or viewer may start (PLAN3 §2)
         self._last_change = None  # monotonic start of the last PIN change or removal attempt
         self.armed = None  # the last 1104 value the robot answered in this run (None: none sent)
+        self.heal = None  # async callable that restarts the add-on (HEAL_*); None: no self-heal
+        self._born = clock()
+        self._bad = []  # monotonic times of the slow or failed starts in a row
+        self._heal_task = None
 
     @property
     def running(self):
@@ -381,6 +411,7 @@ class Camera:
         within 10 min, an unsettled change), PinLocked (latched), ClipFailed (setup.json unreadable)."""
         if not (isinstance(new, str) and NEW_PIN.fullmatch(new)) or not self.pin or new == self.pin:
             raise ValueError("the new PIN must be 4 digits and differ from the current one")
+        await self._drop_linger()
         self._changing, self._last_change = True, self._refuse_pin_flow()
         try:
             session = new_session()
@@ -490,6 +521,7 @@ class Camera:
                            PIN on the robot: NO_PIN
                            "yes", so a first PIN can be set.
         With a PIN stored here, an answer of "no PIN" records nothing: it never stops working video."""
+        await self._drop_linger()
         if self.running or self.viewers or self._changing:
             raise Busy("the camera is in use; close the video first")
         self._changing = True  # no removal or first set may start under an answer that is on its way
@@ -529,6 +561,7 @@ class Camera:
         sends 1103 with no PIN check: the robot does not check it [inferred], so the verify here is the only check."""
         if not self.pin:
             raise ValueError("no camera PIN is stored")
+        await self._drop_linger()
         self._changing, self._last_change = True, self._refuse_pin_flow()
         try:
             session = new_session()
@@ -571,6 +604,7 @@ class Camera:
         included. Returns True when the robot answered code 0 [inferred: the app ignores this reply]."""
         if on and self.no_pin is None:
             raise Busy("the button reset is armed only while the robot has no PIN, or after a removal attempt")
+        await self._drop_linger()
         if self.running or self.viewers or self._changing:
             raise Busy("the camera is in use; close the video first")
         result = await self._pin_act(guard.PIN_ARM, {"value": 1 if on else 0, "session": new_session()}, "pin_arm")
@@ -595,6 +629,7 @@ class Camera:
             raise ValueError("the PIN must be 4 digits")
         if self.no_pin != "yes":
             raise Busy("a first PIN is set only while this add-on has recorded that the robot has none")
+        await self._drop_linger()
         if self.running or self.viewers or self._changing:
             raise Busy("the camera is in use; close the video first")
         if self.pin_state is not None:
@@ -644,6 +679,7 @@ class Camera:
         except CALL_ERRORS as e:
             log.warning("clip interupt failed: %s", type(e).__name__)
             return
+        log.debug("clip interupt answered code %.16r, shape %s", _code(result), _shape(result))
         if _code(result) != 0:  # inferred: logged only; the upload's own code decides whether the clip is good
             log.warning("clip interupt answered code %.16r", _code(result))
         self._open, self._ended = None, self._clock()
@@ -674,6 +710,7 @@ class Camera:
             if self.viewers:  # inferred: shutdown ends an open monitor too; never leave the encoder running (R8)
                 self.viewers = 0
                 await self._monitor_end()
+        await self._drop_linger()
 
     # real time (VIDEO §5.7)
 
@@ -695,6 +732,12 @@ class Camera:
             if self.viewers > 1:
                 return self._rt[0]
             try:
+                if self._linger is not None:
+                    if self.robot.broker.robot_online and not self._lost:
+                        self._linger.cancel()
+                        self._linger, self._exclusive = None, exclusive
+                        return self._rt[0]
+                    await self._end_linger()
                 session = new_session()
                 await self.unlock(session)
                 if self.tx_channel:
@@ -715,17 +758,44 @@ class Camera:
                     await self._monitor_end()  # the robot may have started anyway: never leave it encoding (R8)
                 self._rt = None
                 raise
-            self._exclusive = exclusive
+            self._exclusive, self._lost, self._warm = exclusive, False, self._clock()
             self._keep = asyncio.get_running_loop().create_task(self._keep_alive(session))
             return session
 
-    async def close_viewer(self):
+    async def close_viewer(self, linger=False):
+        """linger: the last viewer leaves the monitor open for RT_LINGER (real-time video only)."""
         async with self._rt_lock:
             if self.viewers == 0:
                 return  # stop() already ended the monitor
             self.viewers -= 1
-            if self.viewers == 0:
+            if self.viewers:
+                return
+            if linger and RT_LINGER and not self._lost and self._clock() - self._warm < RT_WARM:
+                self._linger = asyncio.get_running_loop().create_task(self._linger_out())
+            else:
                 await self._monitor_end()
+
+    async def _linger_out(self):
+        await asyncio.sleep(RT_LINGER)
+        await self._drop_linger()
+
+    async def _drop_linger(self):
+        """End a monitor kept open for the next viewer. Clips and the PIN flows call this first: `viewers` is 0 then,
+        and they never run beside an open monitor (R8)."""
+        if self._linger is None:
+            return
+        async with self._rt_lock:
+            if self._linger is not None:
+                await self._end_linger()
+
+    async def _end_linger(self):
+        """Under the lock. _linger is cleared after the end went out: until then _drop_linger waits for the lock."""
+        if self._linger is not asyncio.current_task():
+            self._linger.cancel()
+        try:
+            await self._monitor_end()
+        finally:
+            self._linger = None
 
     async def intercom(self, session, operation, **fields):
         """EXTRAS §6.3: intercom start/end inside a monitor session. Unlike monitor start, no token fields."""
@@ -738,6 +808,7 @@ class Camera:
             self._keep = None
         session, extra = self._rt
         self._rt = None
+        self._monitor_ended = self._clock()
         try:
             result = await self._act(1, 1, {"operType": "monitor", "operation": "end", **extra, "session": session})
             if _code(result) != 0:
@@ -752,10 +823,12 @@ class Camera:
                 result = await self._act(1, 6, {"operType": "keep_alive", "session": session})
             except CALL_ERRORS as e:
                 log.warning("keep-alive failed: %s", type(e).__name__)
+                self._lost = True
                 continue
             out = result.get("out") if isinstance(result, dict) else None
             if not (isinstance(out, list) and out and isinstance(out[0], dict) and out[0].get("value") == "ok"):
                 log.warning("keep-alive reply not ok: %.80r", result)
+                self._lost = True
 
     async def _upstream(self, read_timeout=None):
         """Connect to the hub and read its response head within read_timeout (default RT_READ_TIMEOUT).
@@ -781,12 +854,62 @@ class Camera:
             raise
         return status, reader, writer
 
-    async def _rt_response(self, gone=None):
-        """gone: a future done when the client has left (httpd Request.gone); the start then stops after the pull
+    def _dnd_now(self):
+        """True when a Do Not Disturb period the robot reported covers the add-on's local time now."""
+        from .takephoto import dnd_active  # here: takephoto imports this module
+        return dnd_active(getattr(self.robot, "cache", {}), datetime.fromtimestamp(self._wall())) is True
+
+    def _judge(self, bad, failed=False):
+        """Count one start for the self-heal (HEAL_*): bad = slow or failed, failed = it gave no video.
+        True when the add-on should restart now; the restart is then on record in HEAL_FILE."""
+        now = self._clock()
+        # tx_channel: seen on a V50 only, and a Dreame start includes up to XP2P_WAIT, so HEAL_SLOW does not fit it
+        if self.heal is None or self.tx_channel or now - self._born < HEAL_GRACE or self._dnd_now():
+            return False
+        if not bad:
+            self._bad.clear()
+            return False
+        self._bad = [t for t in self._bad if now - t < HEAL_GAP] + [now]  # a run older than HEAL_GAP is over
+        # from the run's first start: a failed start lasts RT_TOTAL, so retries come ~28 s apart
+        if not failed or self.viewers or len(self._bad) < HEAL_RUN or now - self._bad[0] < HEAL_SPAN:
+            return False
+        run, wall = len(self._bad), self._wall()
+        self._bad.clear()
+        try:
+            data = self.store.read_json(HEAL_FILE)
+            past = data.get("at") if isinstance(data, dict) else None
+            # a future entry (the wall clock went back) still counts, for a day at most
+            past = [t for t in past if isinstance(t, (int, float)) and abs(wall - t) < 86400] \
+                if isinstance(past, list) else []
+            if (past and wall - max(past) < HEAL_GAP) or len(past) >= HEAL_DAY:
+                log.warning("real-time video: %d slow or failed starts in a row; no add-on restart (%d in the last"
+                            " 24 h)", run, len(past))
+                return False
+            self.store.write_atomic(HEAL_FILE, json.dumps({"at": past + [wall]}).encode())
+        except (OSError, OverflowError, ValueError) as e:  # never in the way of the start's own cleanup
+            log.warning("real-time video: no add-on restart, its record failed: %s", type(e).__name__)
+            return False
+        log.warning("real-time video: %d slow or failed starts in a row; restarting the add-on to clear the"
+                    " robot's video service (VIDEO §5.7)", run)
+        return True
+
+    def _count(self, bad, failed=False):
+        if self._judge(bad, failed):
+            self._heal_task = asyncio.get_running_loop().create_task(self._restart())
+
+    async def _restart(self):
+        await asyncio.sleep(HEAL_DELAY)
+        await self.heal()
+
+    async def _rt_response(self, gone=None, linger=True):
+        """linger: keep the monitor open a little for the next request (RT_LINGER).
+        gone: a future done when the client has left (httpd Request.gone); the start then stops after the pull
         under way, so that a client that gave up does not keep the robot's video for the rest of the start."""
         if not (self.rt_url and self.pin):
             return 404, {"error": "real-time video not configured"}, {}
         started = self._clock()  # Home Assistant's 30 s include the PIN unlock and monitor start
+        before = self._rt
+        since = "first start" if self._monitor_ended is None else "camera last closed %.1f s before" % (started - self._monitor_ended)
         try:
             await self.open_viewer()
         except Busy as e:
@@ -794,13 +917,15 @@ class Camera:
         except (ClipFailed, *CALL_ERRORS) as e:
             log.warning("real-time start failed: %s", e)
             return 502, {"error": "camera start failed"}, {}  # inferred: status for a failed open
+        if before is not None and self._rt is before:
+            since = "camera still open"
 
         closed = []
 
-        async def close():
+        async def close(keep=False):
             if not closed:  # once: a second close_viewer would release another viewer
                 closed.append(True)
-                await asyncio.shield(self.close_viewer())  # always close, even when the response is cancelled
+                await asyncio.shield(self.close_viewer(linger=keep and linger))  # always close, even when the response is cancelled
         try:
             unreachable = False  # a pull got 504: the robot's video service is reconnecting
             attempt, deadline = 0, time.monotonic() + (XP2P_WAIT if self.tx_channel else 0)
@@ -812,16 +937,20 @@ class Camera:
                     status, reader, writer = await self._upstream(read_timeout)
                 except (OSError, TimeoutError, ValueError, IndexError, asyncio.IncompleteReadError,
                         asyncio.LimitOverrunError) as e:
-                    await close()
-                    if isinstance(e, TimeoutError) and read_timeout < RT_READ_TIMEOUT:
-                        log.info("real-time video: no video within %.0f s (%d pulls)", RT_TOTAL, attempt + 1)
+                    late = isinstance(e, TimeoutError) and read_timeout < RT_READ_TIMEOUT
+                    await close(keep=late)
+                    if late:
+                        log.info("real-time video: no video within %.0f s (%d pulls; %s)", RT_TOTAL, attempt + 1,
+                                 since)
+                        if not unreachable:
+                            self._count(True, failed=True)
                         # a 504 costs a 15 s handshake, so the pull after it runs out of time: still name the cause
                         return 502, {"error": "no video in time" + (RT_HINTS[504] if unreachable else "")}, {}
                     log.warning("hub not reachable: %s", e or type(e).__name__)
                     return 502, {"error": "hub not reachable"}, {}
                 if gone is not None and gone.done():
                     writer.close()
-                    await close()
+                    await close(keep=True)
                     log.info("real-time video: the client left during the start (%d pulls, %.1f s)", attempt + 1,
                              self._clock() - started)
                     return 502, {"error": "client gone"}, {}
@@ -836,26 +965,40 @@ class Camera:
                 writer.close()  # 502 = the puller got no video: retry on the same open monitor
                 log.debug("real-time video: no video on pull %d, retrying", attempt)
             if attempt:
-                log.info("real-time video: %s after %d pulls, %.1f s", "streaming" if status == 200 else "no video",
-                         attempt + 1, self._clock() - started)
+                log.info("real-time video: %s after %d pulls, %.1f s (%s)",
+                         "streaming" if status == 200 else "no video", attempt + 1, self._clock() - started, since)
         except BaseException:  # live 06/12: a caller's timeout cancelled this wait and the viewer was never released
             await close()
             raise
+        if status == 200 and not unreachable:
+            self._count(self._clock() - started > HEAL_SLOW)
         if status != 200:
             writer.close()
-            await close()
+            await close(keep=status in (502, 504))  # no video yet; anything else is not the robot warming up
+            if status == 502 and not unreachable:
+                self._count(True, failed=True)  # after close(): this start's own viewer is gone
             hint = RT_HINTS.get(504 if unreachable else status, "")
+            if status == 502 and not unreachable and self._dnd_now():
+                hint = DND_HINT
             return 502, {"error": f"hub answered {status}{hint}"}, {}
 
+        ended = False  # the video stopped by itself: the next request needs a new monitor
+
         async def read():
+            nonlocal ended
             try:
-                return await asyncio.wait_for(reader.read(httpd.CHUNK), RT_READ_TIMEOUT)
+                data = await asyncio.wait_for(reader.read(httpd.CHUNK), RT_READ_TIMEOUT)
             except (OSError, TimeoutError):
-                return b""
+                data = b""
+            if data:
+                self._warm = self._clock()
+            else:
+                ended = True
+            return data
 
         async def close_all():
             writer.close()
-            await close()
+            await close(keep=not ended)
         return 200, httpd.Stream(read, close_all, live=True), \
             {"Content-Type": "video/x-flv", "Cache-Control": "no-cache"}
 
@@ -864,7 +1007,7 @@ class Camera:
         someone views: the caller keeps its last result."""
         if self.viewers:
             return b""
-        status, body, _ = await self._rt_response()
+        status, body, _ = await self._rt_response(linger=False)
         if status != 200:
             return b""
         try:
@@ -898,6 +1041,7 @@ class Camera:
             self._reset()
             if not self.pin:
                 raise ClipFailed("no camera PIN configured")
+            await self._drop_linger()
             await self.unlock(session)
             fails = 0
             while self._clock() - self._last_hit < IDLE_STOP:
@@ -932,6 +1076,7 @@ class Camera:
         await self.unlock(session)  # §4.1: without it, clips after the first came back -2
         self._open = name
         result = await self._clip_op("start", name, session)
+        log.debug("clip start answered code %.16r, shape %s", _code(result), _shape(result))
         if _code(result) != 0:  # inferred: VIDEO only says this of the 4/6; a refused start makes no clip either
             raise ClipFailed(f"aiReport start answered code {_code(result)!r:.16}")
         await asyncio.sleep(CLIP_S)
@@ -944,6 +1089,7 @@ class Camera:
         value = json.dumps({"name": path, "object": obj, "pwd": ""}, separators=(",", ":"))
         result = await self.robot.call("action", {"siid": 4, "aiid": 6, "in": [{"piid": 10, "value": value}]},
                                        CALL_TIMEOUT)
+        log.debug("clip upload request answered code %.16r, shape %s", _code(result), _shape(result))
         if _code(result) != 0:
             raise ClipFailed(f"upload request answered code {_code(result)!r:.16}")
         upload = await self._wait_upload(obj)

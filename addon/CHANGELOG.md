@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.4.7
+
+- Live-Video: Die Kamera bleibt nach dem Schließen oder einem Fehlstart noch 20 Sekunden bereit, damit der nächste Aufruf schneller ein Bild bekommt.
+- Live-Video: Scheitern mehrere Starts hintereinander, startet sich das Add-on selbst neu, höchstens alle 30 Minuten und 3-mal am Tag, nie während jemand zusieht.
+- Live-Video: Die Fehlermeldung nennt die Ruhezeit nur noch, wenn sie gerade gilt.
+- Neuer Sensor „Antiscalant Time Left“: Restzeit des Entkalkers in Stunden, sofern der Roboter sie zählt.
+
 ## 0.4.6
 
 - Aufgeräumte Karte: Mit der neuen Option `map_clean` gibt es je Roboter eine zweite Karte ohne die falschen Flächen, die der Laser hinter Spiegeln und Fenstern sieht. Die bisherige Karte bleibt unverändert. Ab Werk aus.

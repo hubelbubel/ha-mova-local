@@ -223,6 +223,7 @@ State topic `<base>/sensor/<suffix>/state`. "enum" = E4 + E5.
 | `total_cleaning_time` | Total Cleaning Time | 12.2 | int | min / duration / total_increasing | |
 | `first_cleaning_date` | First Cleaning Date | 12.1 | ISO 8601 UTC from the epoch value; `value` = the epoch | – / timestamp | |
 | `cleaning_history` | Cleaning History | event store, 4.1 | start time of the newest record, ISO 8601 UTC; attributes below | – / timestamp | at least one record |
+| `scale_inhibitor_time_left` | Antiscalant Time Left | station counter (`station.py`) | int | h / duration | the robot counts it |
 
 `state` derivation, first match wins [Tasshack: device.py `state`]:
 1. `has_error` → `error`.

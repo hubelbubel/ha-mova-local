@@ -488,3 +488,11 @@ def test_part_sensors_never_repeat_an_existing_entity():
     assert "scale_inhibitor" not in station.SENSOR_PARTS and "main_brush" not in station.SENSOR_PARTS
     _, provider, ctx = make({(9, 2): 40, (9, 1): 100, (31, 1): 50, (31, 2): 50})
     assert not set(configs(provider, ctx)) & {n for p in station.SENSOR_PARTS for n in station.SENSOR_NAMES[p]}
+
+
+def test_antiscalant_hours():
+    _, provider, ctx = make({(31, 1): 120, (31, 2): 50})
+    assert configs(provider, ctx)["scale_inhibitor_time_left"][1]["unit_of_measurement"] == "h"
+    assert provider.states(ctx)["scale_inhibitor_time_left"] == ("120", None, True)
+    _, provider, ctx = make({(31, 1): 0, (31, 2): 0})
+    assert "scale_inhibitor_time_left" not in configs(provider, ctx)  # a counter the robot does not keep

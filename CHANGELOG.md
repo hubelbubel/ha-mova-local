@@ -2,6 +2,13 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history.
 
+## 0.4.7
+
+Taken over from MOVA Local 0.3.21 to 0.3.23:
+
+- **Real-time video:** the camera stays open for 20 seconds after the last viewer leaves or a start gets no video, so the next request goes on with the same session. After 3 slow or failed starts in a row that end on a failure, the add-on restarts itself: at most once every 30 minutes and 3 times a day, never while someone is watching, and only under Home Assistant. A failed start names Do Not Disturb only while a period covers the current time.
+- **`sensor.<name>_scale_inhibitor_time_left`:** hours left on the antiscalant, on robots that count it.
+
 ## 0.4.6
 
 Taken over from MOVA Local 0.3.23:

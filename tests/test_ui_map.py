@@ -114,7 +114,7 @@ def test_external_url_check_catches_a_poisoned_sample():
 
 def test_html_references_only_its_own_assets():
     refs = re.findall(r'\b(?:src|href|action|formaction)\s*=\s*"([^"]*)"', HTML)
-    assert sorted(refs) == ["map.css", "map.js"]  # relative: ingress prefixes the path
+    assert sorted(refs) == ["app", "map.css", "map.js"]  # relative: ingress prefixes the path
 
 
 def test_no_inline_script_style_or_handlers():

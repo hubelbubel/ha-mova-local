@@ -2,6 +2,12 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history.
 
+## 0.5.0
+
+- **The add-on's page is for setup and connection only.** It opens on the robots (add, change, remove, move from MOVA Local) and links to the setup page and to the [MOVA Cockpit](https://github.com/hubelbubel/ha-mova-vacuum-card) integration, where the robots are driven and the map is edited.
+- **The German map editor of 0.4.0 is gone from this page.** The Cockpit has the same one (from 1.5.0). The older map page stays at `/map`, linked for each robot: it has what the Cockpit does not (mapping again, deleting a map, multi-floor maps, room walls, shortcuts, cruise schedules, more Do Not Disturb periods).
+- Every HTTP route stays as it is. `GET /api/setup/robots` also names each running robot's entity prefix.
+
 ## 0.4.7
 
 Taken over from MOVA Local 0.3.21 to 0.3.23:

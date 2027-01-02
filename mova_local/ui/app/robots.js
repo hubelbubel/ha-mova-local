@@ -1,6 +1,5 @@
 // The robots of this add-on: add, change, remove, and moving here from another install.
-import {german} from "./core.js";
-import {$, ask, button, closeSheet, el, field, getOwn, icon, iconButton, ok, openSheet, postOwn, select, textInput, toast,
+import {$, ask, button, closeSheet, el, field, german, get, icon, iconButton, ok, openSheet, post, select, textInput, toast,
         wait} from "./ui.js";
 
 const R = {data: null, move: null, error: null, busy: null};
@@ -12,12 +11,12 @@ export async function open() {
   clearTimeout(timer);
   timer = setTimeout(function again() {
     timer = setTimeout(again, 5000);
-    if (!document.hidden && !$("robots-view").hidden && !R.busy && !$("sheet").open) load(false);
+    if (!document.hidden && !R.busy && !$("sheet").open) load(false);
   }, 5000);
 }
 
 async function load(all) {
-  const [a, b] = await Promise.all([getOwn("api/setup/robots"), all || moving() ? getOwn("api/setup/migrate") : null]);
+  const [a, b] = await Promise.all([get("api/setup/robots"), all || moving() ? get("api/setup/migrate") : null]);
   R.error = ok(a) ? null : german(a);
   if (ok(a)) R.data = a.data;
   if (b) R.move = ok(b) ? b.data : null;
@@ -38,19 +37,44 @@ function draw() {
   }
   const d = R.data;
   page.replaceChildren(...[
-    el("h1", null, "Roboter"),
+    el("h1", null, "MOVA Hub"),
     d.restart ? el("div", "card note", el("p", null, "Gespeichert. Die Änderung gilt nach einem Neustart des Add-ons."),
       button("Jetzt neu starten", "btn gold", restart, "turn")) : null,
     moveCard(),
+    el("h2", "part", "Roboter"),
     ...d.robots.map(card),
     ...d.unknown.map(u => el("div", "card found", el("div", "grow", el("h2", null, "Neuer Roboter gefunden"),
       el("p", "sub", "Unter " + u.ip + " meldet sich ein Roboter, der noch nicht eingerichtet ist.")),
     button("Hinzufügen", "btn gold", () => sheet(null, u.ip), "plus"))),
     button("Roboter hinzufügen", "btn wide", () => sheet(null, ""), "plus"),
-    el("a", "line plain", icon("robot"), el("span", "grow", el("strong", null, "Einrichtung des Add-ons"),
-      el("small", null, "Zertifikat, DNS, Prüfungen, Kamera-PIN (englisch)")), icon("next")),
+    el("h2", "part", "Bedienung"),
+    cockpitCard(),
+    el("h2", "part", "Technik"),
+    el("div", "card lines", link("setup", "robot", "Einrichtung des Add-ons", "Zertifikat, DNS, Prüfungen, Kamera-PIN (englisch)"),
+      ...mapLinks()),
   ].filter(Boolean));
-  page.querySelector("a.line").href = "setup";
+}
+
+function link(href, ico, name, sub) {
+  const a = el("a", "line", icon(ico), el("span", "grow", el("strong", null, name), el("small", null, sub)), icon("next"));
+  a.href = href;
+  return a;
+}
+
+// Driving the robots, the map and its editor are in the integration, which has its own entry in the sidebar.
+function cockpitCard() {
+  const a = el("a", "btn gold", icon("app"), el("span", null, "MOVA Cockpit öffnen"));
+  a.href = "/mova-cockpit";
+  a.target = "_top";  // out of the frame Home Assistant shows this page in
+  return el("div", "card start", el("p", null, "MOVA Hub hält die Verbindung zu den Robotern. Steuerung, Karte, Räume, Zeitpläne und Verlauf " +
+    "findest du in der Integration MOVA Cockpit."), a);
+}
+
+// The older map page has what the Cockpit does not: mapping again, floors, walls, shortcuts, more quiet periods.
+function mapLinks() {
+  const live = R.data.robots.filter(r => r.running);
+  return live.map(r => link(r.main ? "map" : "map?robot=" + encodeURIComponent(r.robot), "list",
+    "Seltene Kartenfunktionen" + (live.length > 1 ? ": " + r.name : ""), "Neu kartieren, Etagen, Wände, Kurzbefehle, weitere Ruhezeiten (englisch)"));
 }
 
 // The same robot may call itself mova.vacuum.r2427a or dreame.vacuum.r2427a: only the last part names the model.
@@ -83,7 +107,7 @@ async function save(list) {
       return x.ip || !seen || !seen.seen_ip ? x : {...x, ip: seen.seen_ip};
     });
   }
-  const res = await postOwn("api/setup/robots", {robots: list});
+  const res = await post("api/setup/robots", {robots: list});
   if (ok(res)) {
     R.data = res.data;
     closeSheet();
@@ -124,7 +148,7 @@ function sheet(r, ip) {
 }
 
 async function restart() {
-  const res = await postOwn("api/setup/restart", {});
+  const res = await post("api/setup/restart", {});
   if (!ok(res)) {
     toast(german(res), true);
     return;
@@ -133,7 +157,7 @@ async function restart() {
   draw();
   await wait(5000);
   for (const end = Date.now() + 180000; Date.now() < end;) {
-    if (ok(await getOwn("api/setup/robots"))) {
+    if (ok(await get("api/setup/robots"))) {
       location.reload();
       return;
     }
@@ -166,7 +190,7 @@ function moveCard() {
     button("Erneut prüfen", "btn", () => load(true), "turn"));
   }
   const go = overwrite => async () => {
-    const res = await postOwn("api/setup/migrate", {overwrite});
+    const res = await post("api/setup/migrate", {overwrite});
     if (!ok(res)) toast(german(res), true);
     load(true);
   };

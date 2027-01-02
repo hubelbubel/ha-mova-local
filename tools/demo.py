@@ -1,5 +1,5 @@
-"""The app page with two made-up robots, to look at it without a robot: python3 tools/demo.py [port], then open
-http://127.0.0.1:<port>/ . The map edits go through the real guard, mapedit and mapdata; a stand-in robot applies them to
+"""The pages with two made-up robots, to look at them without a robot: python3 tools/demo.py [port], then open
+http://127.0.0.1:<port>/ (robots), /map or /setup. The map edits go through the real guard, mapedit and mapdata; a stand-in robot applies them to
 its saved map and "uploads" it again a second later. Every map, name and number here is invented. --fresh starts as
 a new install next to an older one (the move)."""
 import asyncio

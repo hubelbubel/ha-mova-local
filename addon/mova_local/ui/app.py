@@ -1,22 +1,24 @@
-"""The app page (what the ingress panel opens): the map editor and the robot list for a phone, in German.
+"""The app page (what the ingress panel opens): the robots and their connection, for a phone, in German.
+
+Driving the robots, the map and its editor are in the MOVA Cockpit integration (hubelbubel/ha-mova-vacuum-card), which
+reads and edits through this add-on's HTTP routes; the page links there.
 
 Plain HTML, CSS and vanilla JS modules with relative URLs only (ingress prefixes the path): "/" and "/app" are the page,
 "/app/<file>" its files. Loading it only reads; every change is a button press.
-- core.js    pure functions: outlines of the rooms, the view, the editable items and the request bodies (tests run it)
-- ui.js      the one fetch() (it adds robot=), sheets, messages, icons
-- editor.js  the map: view, items, rooms, saved maps
+- ui.js      the one fetch(), sheets, messages, icons, the add-on's refusals in German
 - robots.js  the robots of this add-on, and moving here from another install
-- main.js    the tabs
-The page uses the routes of ui.map.MapPage, mapedit.MapEdit, rooms.Rooms, gallery.Gallery (path and history),
-robots.Robots, migrate.Migrate, and the restart of the setup page. The older pages stay: "/setup" (first setup) and
-"/map" (shortcuts, cruise schedules, do not disturb, room walls, temporary map).
+- frame.js   the edges of the screen inside Home Assistant
+- main.js    the start
+The page uses the routes of robots.Robots, migrate.Migrate, and the restart of the setup page. The older pages stay:
+"/setup" (first setup) and "/map" (what the Cockpit does not have: shortcuts, cruise schedules, more do-not-disturb
+periods, room walls, floors, mapping again).
 """
 from pathlib import Path
 
 _DIR = Path(__file__).parent / "app"
 _CSP = "default-src 'self'; object-src 'none'; base-uri 'none'"  # the page has no inline script or style
 _TYPES = {"html": "text/html", "css": "text/css", "js": "text/javascript"}
-FILES = ("app.css", "core.js", "ui.js", "editor.js", "robots.js", "frame.js", "main.js")
+FILES = ("app.css", "ui.js", "robots.js", "frame.js", "main.js")
 
 
 def _file(name):

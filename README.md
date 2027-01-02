@@ -19,7 +19,7 @@ No MOVA cloud, no internet connection needed, zero vendor servers at runtime. St
 ---
 
 > [!NOTE]
-> MOVA Hub (until 0.4.1 "MOVA Local (Fork)") is a fork of [JustAnotherPU/mova-local-ha](https://github.com/JustAnotherPU/mova-local-ha), which did all the groundwork. It adds a new map editor for a phone (in German), a simple page for several robots, every map route for every robot, and the robot's path. What changed: [CHANGELOG.md](CHANGELOG.md). Umzug vom Original: [docs/UMZUG.md](docs/UMZUG.md).
+> MOVA Hub (until 0.4.1 "MOVA Local (Fork)") is a fork of [JustAnotherPU/mova-local-ha](https://github.com/JustAnotherPU/mova-local-ha), which did all the groundwork. It adds a simple page for several robots (in German), every map route for every robot, and the robot's path. The add-on is the connection; to drive the robots and edit their maps, install the [MOVA Cockpit](https://github.com/hubelbubel/ha-mova-vacuum-card) integration. What changed: [CHANGELOG.md](CHANGELOG.md). Umzug vom Original: [docs/UMZUG.md](docs/UMZUG.md).
 
 MOVA robots need the vendor's cloud for almost everything, and Home Assistant normally reaches them through that same account. This add-on stands in for the cloud on your own network. The robot connects to it as if it were MOVA's server, and Home Assistant gets about 150 entities over MQTT discovery, map image included. You don't install a custom integration.
 
@@ -99,7 +99,7 @@ Or by hand:
 1. In Home Assistant, open Settings > Add-ons > Add-on store.
 2. Open the menu (three dots), choose Repositories, and add `https://github.com/hubelbubel/ha-mova-local`.
 3. Install MOVA Hub. Home Assistant builds it on your machine, which takes a few minutes.
-4. Open the add-on's Web UI. Its menu leads to the setup page, which checks each step and says what is missing.
+4. Open the add-on's Web UI. It links to the setup page, which checks each step and says what is missing.
 
 You need:
 
@@ -129,7 +129,7 @@ The debug endpoint has no password. It answers only through Home Assistant ingre
 
 ## Known limits
 
-- One firmware tested (V50 Ultra, 4.3.9). Several robots on one add-on: tab "Roboter" on its page.
+- One firmware tested (V50 Ultra, 4.3.9). Several robots on one add-on: add them on its page, under "Roboter".
 - No firmware updates while the robot is local.
 - No real-time video during Do Not Disturb. After an add-on restart, video takes two to six minutes to come back: the robot reconnects its Wi-Fi when the add-on goes away, and its video service registers again a minute or more later. Now and then a stream opens with no picture.
 - Undoing a room type does not last: the robot puts the old type back after the next clean. Restoring a map backup is the real undo.

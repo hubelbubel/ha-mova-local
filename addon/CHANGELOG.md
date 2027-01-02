@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.5.0
+
+- Klare Trennung: MOVA Hub kümmert sich um Einrichtung und Verbindung der Roboter, bedient wird alles im MOVA Cockpit. Die Seite des Add-ons öffnet jetzt direkt die Roboter und führt mit einem Knopf ins Cockpit.
+- Der Karteneditor auf der Seite des Add-ons entfällt. Karte ansehen und bearbeiten, Räume, Sicherungen und Fahrspur gibt es im MOVA Cockpit ab 1.5.0 unter „Karte“, die Reihenfolge der Räume unter „Einstellungen“.
+- Was das Cockpit nicht kann, bleibt unter „Seltene Kartenfunktionen“: neu kartieren, Karte löschen, Etagen, Wände verschieben, Kurzbefehle und weitere Ruhezeiten (englisch).
+- Entitäten, Karten, Sicherungen und Einstellungen bleiben gleich.
+
 ## 0.4.7
 
 - Live-Video: Die Kamera bleibt nach dem Schließen oder einem Fehlstart noch 20 Sekunden bereit, damit der nächste Aufruf schneller ein Bild bekommt.

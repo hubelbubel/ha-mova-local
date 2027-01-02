@@ -40,5 +40,5 @@ MOVA Hub stoppen, den Autostart ausschalten und das bisherige Add-on starten. Es
 
 Der Knopf kann eine verschlüsselte Sicherung nicht lesen. Dann von Hand:
 
-1. Im bisherigen Add-on unter „Konfiguration“ → Menü → „Als YAML bearbeiten“ alles kopieren und in MOVA Hub an derselben Stelle einfügen. Auch `device_*` und `extra_robots` gelten dort, solange auf der Seite „Roboter“ noch nichts gespeichert wurde.
+1. Im bisherigen Add-on unter „Konfiguration“ → Menü → „Als YAML bearbeiten“ alles kopieren und in MOVA Hub an derselben Stelle einfügen. Auch `device_*` und `extra_robots` gelten dort, solange auf der Seite des Add-ons noch nichts gespeichert wurde.
 2. MOVA Hub starten. Die Roboter verbinden sich neu und schicken ihre Karten. Es fehlen dann nur die Kartensicherungen, der Ereignisverlauf und die Fotos im Zwischenspeicher des alten Add-ons.

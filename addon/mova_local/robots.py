@@ -9,8 +9,8 @@ Routes:
     GET  /api/robots         (ha) {"robots": [{"robot": entity prefix, "name", "model", "main", "online"}]}: the running
                              robots; `robot` is the value of the robot= argument of every other route (web.py)
     GET  /api/setup/robots   (ingress) {"managed", "robots": [...], "unknown": [{"ip", "seconds"}], "models", "restart"}
-                             robots: the saved list with, for running ones, online, seen_ip, seen_model, firmware,
-                             battery. unknown: robots that dialled in and that no entry fits. restart: the saved list
+                             robots: the saved list with, for running ones, robot (as in /api/robots),
+                             online, seen_ip, seen_model, firmware, battery. unknown: robots that dialled in and that no entry fits. restart: the saved list
                              is not the running one.
     POST /api/setup/robots   (ingress) {"robots": [{"id": known id or null, "name", "ip", "model"}]}: replaces the list
                              and answers like GET. The main robot stays first. Nothing is deleted on disk.
@@ -195,7 +195,8 @@ class Robots:
             row, x = {k: r[k] for k in ("id", "name", "ip", "model")}, live.get(r["id"])
             row.update(main=r["id"] == MAIN, running=x is not None)
             if x is not None:
-                row.update(online=x.broker.robot_online, seen_ip=x.broker.peer, seen_model=x.robot.reported_model,
+                row.update(robot=config._slug(x.cfg.device_name), online=x.broker.robot_online,
+                           seen_ip=x.broker.peer, seen_model=x.robot.reported_model,
                            firmware=x.robot.firmware, battery=x.robot.cache.get(BATTERY, (None,))[0])
             out.append(row)
         main = next(iter(live.values()), None)

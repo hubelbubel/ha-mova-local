@@ -34,8 +34,8 @@ GET /api/map (peer "ha"), the selected saved map of upload /9, the map MapEdit e
      "floor_plan": {"rooms": [{"id", "walls": [Segment]}], "doors": [Segment]} | None}  # mapdata's model key
                                          # (walls_info); None hides the walls-and-doors section
     With "map" false only "reason", "destructive_enabled" and "maps" are filled.
-"version" (str | None) changes with every upload /9: the app page waits for it after an edit.
-GET /api/map/grid (peer "ha"): the cells of the same map for a page that draws the rooms itself: {"map_id", "version",
+"version" (str | None) changes with every upload /9: the map editor of the MOVA Cockpit waits for it after an edit.
+GET /api/map/grid (peer "ha"): the cells of the same map for a page that draws the rooms itself (the MOVA Cockpit): {"map_id", "version",
     "width", "height", "cells": [value, count, value, count, ...]} run lengths, row 0 = lowest y; value 0 outside,
     1..63 room (its border included), 254 floor without a room, 255 wall. 404 without a selected map.
 GET /api/map/image (peer "ha"): the PNG of the same mapimg.build, so the numbers above match its pixels.

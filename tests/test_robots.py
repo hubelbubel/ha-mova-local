@@ -105,6 +105,8 @@ def test_page_routes_and_one_api_per_robot(tls_files, tmp_path, monkeypatch):
             status, page = await ask(port, "GET", "/api/setup/robots")
             assert page["managed"] is False and page["restart"] is False and DID_B not in json.dumps(page)
             assert page["robots"][1]["seen_model"] == "mova.vacuum.r9999z" and page["robots"][1]["seen_ip"] == "127.0.0.1"
+            names = (await ask(port, "GET", "/api/robots"))[1]["robots"]
+            assert [r["robot"] for r in page["robots"]] == [r["robot"] for r in names]  # the page links the map with it
             send = [{k: r[k] for k in ("id", "name", "ip", "model")} for r in page["robots"]]
             send[0]["ip"], send[1]["name"] = "192.0.2.5", "Oben"
             status, saved = await ask(port, "POST", "/api/setup/robots", {"robots": send})

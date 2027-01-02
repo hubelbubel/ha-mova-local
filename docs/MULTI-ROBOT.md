@@ -4,7 +4,7 @@ Every robot of a region dials the same cloud host name and port (for example `20
 
 ## Setting it up
 
-1. Open the add-on's page, tab "Roboter". It lists the robots with their state, model, address, battery and firmware.
+1. Open the add-on's page. It lists the robots with their state, model, address, battery and firmware.
 2. Press "Roboter hinzufügen" and give a name, the model and the IP address (pin it in your router's DHCP first). A robot that already dials in and fits no entry is offered with its address. With several robots each one needs its own name, since the entity ids come from it, and its own address; the first robot's address is filled in from its connection.
 3. Point each robot at the add-on the same way as the first (DNS override, internet block). The certificate chain is shared.
 4. Press "Jetzt neu starten". Each robot's entities appear under its own name.
@@ -14,7 +14,7 @@ The list is kept in `/data/robots.json`. Once it exists, the options `device_id`
 ## What each extra robot gets
 
 - Its own Home Assistant device and entities (vacuum, maps, rooms, schedules, consumables, photos).
-- Its own map, room, path and backup routes, and its own map in the app page and on `/map?robot=<entity prefix>`.
+- Its own map, room, path and backup routes, and its own map in the MOVA Cockpit and on `/map?robot=<entity prefix>`.
 - Its own data folder, `/data/robots/<id>/`: DID, events, upload ledger, map vault. The id stays when the robot is renamed on the page (with the `extra_robots` option it is the name, so renaming starts a new folder).
 - Photo export into `photo_export_dir/<device_name as in its entity ids>/` when `photo_export` is on.
 
